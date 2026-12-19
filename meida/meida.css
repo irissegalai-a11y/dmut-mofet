@@ -266,3 +266,21 @@ table.map li .x { min-width: 28px; min-height: 28px; }
   .final figure { width: 36%; }
   .srcs { font-size: 10pt; }
 }
+
+/* בקרת סימונים */
+.rvline { margin: 8px 0 6px; }
+.rvbar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; max-width: 520px; margin: 6px auto 2px; }
+.rvbar span { display: block; height: 100%; background: var(--brand); transition: width .2s; }
+.rvhint { background: #fff4d6; }
+.rvcard { background: #fff; border: 1px solid var(--line); border-inline-start: 8px solid var(--hd, var(--brand)); border-radius: 16px; padding: 16px 18px; margin: 14px auto; max-width: 760px; }
+.rvtext { margin: 8px 0 12px; padding: 12px 14px; background: #fafbfc; border-radius: 12px; font-size: 1.1rem; line-height: 1.8; }
+.rvtext mark { background: var(--hb); box-shadow: 0 2px 0 var(--hd); border-radius: 3px; color: inherit; padding: 0 2px; }
+.rvq { font-size: 1.08rem; line-height: 1.7; }
+.pill { display: inline-block; background: var(--hb); border: 1.5px solid var(--hd); border-radius: 999px; padding: 0 10px; font-weight: 800; }
+.rvcats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.rvdone { text-align: center; }
+.rvbig { font-size: 1.5rem; font-weight: 800; margin: 6px 0; }
+.okm { color: #2f9e44; font-weight: 800; margin-inline-start: auto; flex: none; }
+.btn.sm { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
+@media (prefers-reduced-motion: reduce) { .rvbar span { transition: none; } }
+@media print { .okm { display: none; } }

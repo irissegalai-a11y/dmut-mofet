@@ -125,6 +125,20 @@ for (const sec of secs) for (const u of M.units(sec)) {
   const sx = M.parseWiki(SAMPLE.extract);
   ok(sx[M.secByAnchor(sx, 'מראה')].t === 'מראה' && M.secByAnchor(sx, 'אין כזה') === 0 && M.secByAnchor(sx, '') === 0, 'פרק לפי עוגן');
 }
+// בקרת סימונים – רמזים לפי מילים
+{
+  const cats = ['ילדות ומשפחה', 'מה עשה / עשתה?', 'קשיים ואתגרים', 'למה הוא / היא דמות מופת?'].map((t, i) => ({ id: 'c' + i, t }));
+  let h = M.catHint('היא נולדה בכפר קטן ליד הים, ואביה היה דייג.', 'c1', cats);
+  ok(h.known && !h.fit.length && h.other && h.other.id === 'c0' && h.other.words.includes('נולדה'), 'רמז: לידה ואבא → ילדות ומשפחה');
+  h = M.catHint('בשנת 1950 הקימה את בית הספר הראשון לאחיות.', 'c1', cats);
+  ok(h.fit.includes('הקימה') && !h.other, 'רמז: "הקימה" מתאים ל"מה עשתה"');
+  h = M.catHint('למרות מחלתה, המשיכה לעבוד.', 'c2', cats);
+  ok(h.fit.length === 2 && !h.other, 'רמז: תחיליות ("למרות", "מחלתה") → קשיים');
+  h = M.catHint('הבית היה כחול.', 'c0', cats);
+  ok(h.known && !h.fit.length && !h.other, 'רמז: בלי מילים מוכרות – בלי רמז');
+  h = M.catHint('היא נולדה בכפר.', 'x', [{ id: 'x', t: 'מראה' }, { id: 'y', t: 'מזון' }]);
+  ok(!h.known && !h.other, 'רמז: קטגוריה לא מוכרת – בלי רמז');
+}
 // קריאת Word: בלי דחיסה (מהכלי עצמו) ועם דחיסה (python zipfile)
 (async () => {
   const z = M.docx(M.wP([{ t: 'ילדות' }]) + M.wP([{ t: 'היא נולדה ' }, { t: 'בעיר & גדלה.' }]));

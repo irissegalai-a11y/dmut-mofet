@@ -233,6 +233,40 @@
     { id: 'other', ic: '💡', t: 'משהו אחר', cats: ['מה זה?', 'פרטים חשובים', 'עובדות מעניינות'] },
   ];
 
+  /* ---------- בקרת סימונים: רמז לפי מילים אופייניות לכל קטגוריה ----------
+   * רק רמז לילד – הוא מחליט. עובד לפי שם הקטגוריה (גם קטגוריה שהילד כתב, אם השם דומה).
+   * מילים בלי ניקוד; תחיליות (ו, ה, ב, ל, מ, ש, כ) מורדות לבד. */
+  const HINTS = [
+    { re: /ילדות|משפח|נעור/, w: 'נולד נולדה לידה לידתו לידתה הורים הוריו הוריה אב אבא אביו אביה אם אמא אמו אמה אחיו אחיה אחותו אחותה ילדות ילדותו ילדותה ילד ילדה גדל גדלה משפחה משפחת משפחתו משפחתה בגיל התחתן התחתנה נישא נישאה נשוי נשואה אשתו בעלה ילדיו ילדיה בנו בתו נכדים סבא סבתא צעיר צעירה עלה עלתה התגורר התגוררה' },
+    { re: /עשה|עשתה|הישג|תרומ|פעל|עבוד/, w: 'הקים הקימה ייסד ייסדה יסד יסדה כתב כתבה המציא המציאה המצאה גילה גילתה תגלית פיתח פיתחה עבד עבדה שימש שימשה הוביל הובילה ניהל ניהלה יצר יצרה בנה בנתה פעל פעלה חיבר חיברה תרם תרמה הצליח הצליחה הישג הישגים ספרים מחקר חקר חקרה הלחין הלחינה צייר ציירה הופיע הופיעה ארגן ארגנה טיפל טיפלה לימד לימדה' },
+    { re: /קש|אתגר|מכשול/, w: 'קשה קשים קשיים קושי מחלה מחלתו מחלתה חלה חלתה חולה נפצע נפצעה פציעה מלחמה מלחמת עוני עני ענייה סבל סבלה נכשל נכשלה כישלון נדחה נדחתה התנגד התנגדו התנגדות נאסר נאסרה כלא נכלא נכלאה מאבק נאבק נאבקה איבד איבדה נפטר נפטרה מות יתום יתומה רדיפה נרדף ברח ברחה מגבלה נכות עיוור עיוורת חירש למרות' },
+    { re: /מופת|השרא|ערכ|תכונ|לומד/, w: 'אומץ אמיץ אמיצה נדיב נדיבה עזר עזרה התנדב התנדבה התנדבות השראה ערך ערכים מסירות התמדה נחוש נחושה אכפתיות למען הציל הצילה מסר דוגמה ישר ישרה צנוע צנועה חרוץ חרוצה סבלנות נאמנות מנהיג מנהיגה' },
+    { re: /לימוד|למד|השכל|דרך/, w: 'למד למדה לימודים לימודיו לימודיה סטודנט סטודנטית אוניברסיטה אוניברסיטת תואר דוקטורט הוסמך הוסמכה טכניון אקדמיה סיים סיימה ספר תיכון גימנסיה מכללה הכשרה' },
+    { re: /פרס|הוקר|כבוד/, w: 'פרס פרסים זכה זכתה הוענק הוענקה כבוד אות מדליה אזרח הוקרה הנצחה שמו שמה נקרא נקראה מונצח נבחר נבחרה תואר' },
+  ].map(g => ({ re: g.re, w: new Set(g.w.split(' ')) }));
+  const PREF = /^[והבלמשכ]{1,2}/;
+  function hintWords(text, catName) {
+    const g = HINTS.find(x => x.re.test(String(catName || '')));
+    if (!g) return null;
+    const out = [];
+    for (const { w, n } of tokens(text)) {
+      const hit = g.w.has(n) || (n.length > 3 && g.w.has(n.replace(PREF, '')));
+      if (hit && !out.includes(w.replace(/[^\p{L}]/gu, ''))) out.push(w.replace(/[^\p{L}]/gu, ''));
+    }
+    return out;
+  }
+  /* cats: [{id, t}]. מחזיר { known, fit: [מילים שמתאימות לקטגוריה הנוכחית], other: {id, words} | null } */
+  function catHint(text, catId, cats) {
+    const cur = cats.find(c => c.id === catId), fit = cur ? hintWords(text, cur.t) : null;
+    let other = null;
+    for (const c of cats) {
+      if (c.id === catId) continue;
+      const w = hintWords(text, c.t);
+      if (w && w.length && (!other || w.length > other.words.length)) other = { id: c.id, words: w };
+    }
+    return { known: fit !== null, fit: fit || [], other: fit && fit.length >= (other ? other.words.length : 0) ? null : other };
+  }
+
   /* ---------- קובץ Word (docx) בלי ספריות: zip בלי דחיסה ---------- */
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -336,5 +370,5 @@
   }
   async function docxText(buf) { return docxXmlText(await unzipEntry(buf, 'word/document.xml')); }
 
-  root.MEIDA = { cleanLine, parseWiki, parsePlain, units, sentenceRanges, sentences, parenRanges, parenParts, segments, addHL, eraseHL, tokens, sourceIndex, copyRuns, countWords, countSentences, countConnect, CONNECT, COLORS, MAX_CATS, MAX_SRC, TYPES, N, DROP, zip, crc32, docx, wP, wTable, hex, wikiLink, secByAnchor, unzipEntry, docxXmlText, docxText };
+  root.MEIDA = { cleanLine, parseWiki, parsePlain, units, sentenceRanges, sentences, parenRanges, parenParts, segments, addHL, eraseHL, tokens, sourceIndex, copyRuns, countWords, countSentences, countConnect, CONNECT, COLORS, MAX_CATS, MAX_SRC, TYPES, N, DROP, zip, crc32, docx, wP, wTable, hex, wikiLink, hintWords, catHint, secByAnchor, unzipEntry, docxXmlText, docxText };
 })(typeof window !== 'undefined' ? window : globalThis);

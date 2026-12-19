@@ -180,6 +180,37 @@ function checkDocx(file, must) {
     R.ok(pv.app === 'none' && pv.pa === 'block' && pv.t === 5, T + 'הדפסת הטבלה: ' + JSON.stringify(pv));
     if (!dev.m) { const pdf = path.join(tmp, 'table.pdf'); await p.pdf({ path: pdf, preferCSSPageSize: true }); R.ok(fs.statSync(pdf).size > 3000, T + 'PDF של הטבלה'); }
     await p.emulateMedia({ media: 'screen' });
+    // בקרת סימונים: עוברים על כל סימון – מתאים / קטגוריה אחרת
+    R.ok((await p.textContent('.stage')).includes('עוד לא בדקתם את הסימונים'), T + 'הודעה: עוד לא בדקתם את הסימונים');
+    await p.click('#rvStart');
+    await p.waitForSelector('.rvcard');
+    await hScroll('בדיקת סימונים');
+    let rs = await S();
+    const firstTxt = await p.textContent('.rvtext mark');
+    R.ok(rs.hls.some(h => h.text === firstTxt) && (await p.textContent('.rvq')).includes('מראה'), T + 'בדיקה: מוצג הסימון הראשון והקטגוריה שלו: ' + firstTxt.slice(0, 30));
+    await p.click('#rvYes');
+    rs = await S();
+    R.ok(rs.hls.filter(h => h.ok).length === 1 && rs.hls.find(h => h.text === firstTxt).ok, T + 'בדיקה: "כן, מתאים" מסמן כנבדק');
+    const secondTxt = await p.textContent('.rvtext mark');
+    const h2 = rs.hls.find(h => h.text === secondTxt), cat2 = h2 && h2.cat;
+    R.ok(h2 && secondTxt !== firstTxt, T + 'בדיקה: עוברים לסימון הבא');
+    await p.click('#rvMove');
+    const to = (await p.$$eval('[data-rvto]', x => x.map(e => e.dataset.rvto)))[0];
+    await p.click(`[data-rvto="${to}"]`);
+    rs = await S();
+    R.ok(rs.hls.find(h => h.id === h2.id).cat === to && rs.hls.find(h => h.id === h2.id).ok, T + 'בדיקה: העברה לקטגוריה אחרת');
+    await p.click('[data-rvgo] >> text=הקודם');
+    for (let k = 0; k < 6 && (await p.textContent('.rvtext mark')) !== secondTxt; k++) await p.click('[data-rvgo] >> text=הקודם');
+    await p.click('#rvMove'); await p.click(`[data-rvto="${cat2}"]`);
+    R.ok((await S()).hls.find(h => h.id === h2.id).cat === cat2, T + 'בדיקה: אפשר לחזור לסימון ולהחזיר אותו');
+    for (let k = 0; k < 6 && await p.$('#rvYes'); k++) await p.click('#rvYes');
+    await p.waitForSelector('.rvdone');
+    rs = await S();
+    R.ok(rs.hls.length === 5 && rs.hls.every(h => h.ok), T + 'בדיקה: כל הסימונים נבדקו – ' + rs.hls.filter(h => h.ok).length);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4b-${dev.name}.png`, fullPage: true });
+    await p.click('#rvClose');
+    await p.waitForSelector('table.map');
+    R.ok(await p.$$eval('#app table.map .okm', x => x.length) === 5 && (await p.textContent('.stage')).includes('בדקתם את כל הסימונים'), T + 'בדיקה: ✓ בטבלה לכל סימון');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4-${dev.name}.png`, fullPage: true });
     await p.click('.rnav [data-go="5"]');
 

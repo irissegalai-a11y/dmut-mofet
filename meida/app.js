@@ -66,7 +66,7 @@
     wire();
     saveNow();
   }
-  function go(n) { S.step = n; render(); scrollTo(0, 0); }
+  function go(n) { S.step = n; if (n !== 4) rv = null; render(); scrollTo(0, 0); }
   function keep() { const y = scrollY; render(); scrollTo(0, y); }
 
   function download(name, data, type) {
@@ -343,6 +343,7 @@
         <div class="box"><h3>📊 מה סימנתי</h3>
           <table class="mini"><tr><th></th>${S.srcs.map((s, i) => `<th>טקסט ${i + 1}</th>`).join('')}</tr>
           ${S.cats.map(c => `<tr><th><span class="sw sm" style="background:${col(c).bg};border-color:${col(c).bd}"></span>${esc(c.t)}</th>${S.srcs.map(s => `<td>${S.hls.filter(h => h.src === s.id && h.cat === c.id).length || '·'}</td>`).join('')}</tr>`).join('')}</table>
+          ${S.hls.length ? `<p class="small rvline">✅ בדקתי ${S.hls.filter(h => h.ok).length} מתוך ${S.hls.length} סימונים</p><button class="btn sec wide" id="rvStart">✅ בודקים את הסימונים</button>` : ''}
         </div>
         <div class="box"><h3>📖 מילים קשות</h3>
           ${S.words.length ? S.words.map((x, i) => `<div class="wrow"><b>${esc(x.w)}</b><input class="inp sm" data-wm="${i}" value="${esc(x.m)}" placeholder="מה זה אומר? (נחשו מההקשר)"><button class="x" data-wdel="${i}" aria-label="מחיקת המילה">✕</button></div>`).join('') : '<p class="muted small">אין עדיין.</p>'}
@@ -385,7 +386,7 @@
       if (!h || S.mode === 'word') return;
       pushUndo();
       if (S.mode === 'erase' || h.cat === S.active) S.hls = S.hls.filter(x => x !== h);
-      else h.cat = S.active;
+      else { h.cat = S.active; delete h.ok; }
       keep(); return;
     }
     if (!sn || S.mode !== 'mark') return;
@@ -433,17 +434,52 @@
       <thead><tr><th class="cat">קטגוריה</th>${S.srcs.map((s, i) => `<th>טקסט ${i + 1}<span>${esc(s.title)}</span></th>`).join('')}</tr></thead>
       <tbody>${S.cats.map(c => `<tr><th class="cat" style="--hb:${col(c).bg};--hd:${col(c).bd}">${esc(c.t)}</th>${S.srcs.map(s => {
         const hs = cell(c.id, s.id);
-        return `<td>${hs.length ? `<ul>${hs.map(h => `<li style="--hb:${col(c).bg};--hd:${col(c).bd}"><span>${esc(h.text)}</span>${print ? '' : `<button class="x" data-hdel="${h.id}" aria-label="מחיקה מהטבלה">✕</button>`}</li>`).join('')}</ul>` : '<span class="muted">—</span>'}</td>`;
+        return `<td>${hs.length ? `<ul>${hs.map(h => `<li style="--hb:${col(c).bg};--hd:${col(c).bd}"><span>${esc(h.text)}</span>${print || !h.ok ? '' : '<span class="okm" title="נבדק">✓</span>'}${print ? '' : `<button class="x" data-hdel="${h.id}" aria-label="מחיקה מהטבלה">✕</button>`}</li>`).join('')}</ul>` : '<span class="muted">—</span>'}</td>`;
       }).join('')}</tr>`).join('')}</tbody>
     </table></div>
     ${print ? `<p class="srcs"><b>הטקסטים:</b> ${S.srcs.map((s, i) => `טקסט ${i + 1} – ${srcLine(s)}`).join(' · ')}</p>` : ''}`;
   }
+  /* ---------- בקרת סימונים: עוברים על כל סימון ושואלים אם הוא בקטגוריה הנכונה ---------- */
+  let rv = null;   /* null = טבלה; {id, move} = בודקים סימון; {done:1} = סיימנו */
+  const rvList = () => S.cats.flatMap(c => S.srcs.flatMap(s => cell(c.id, s.id)));
+  function rvNext(fromId) {
+    const L = rvList(), i = L.findIndex(h => h.id === fromId);
+    const n = L.slice(i + 1).find(h => !h.ok) || L.find(h => !h.ok);
+    rv = n ? { id: n.id } : { done: 1 };
+  }
+  function stepReview() {
+    const L = rvList(), done = L.filter(h => h.ok).length;
+    const bar = `<div class="rvbar" role="progressbar" aria-label="כמה סימונים נבדקו" aria-valuemin="0" aria-valuemax="${L.length}" aria-valuenow="${done}"><span style="width:${L.length ? Math.round(done / L.length * 100) : 0}%"></span></div><p class="muted small center">בדקתם ${done} מתוך ${L.length} סימונים</p>`;
+    if (rv.done || !L.length) return `<h1>בודקים את הסימונים</h1>${bar}
+      <div class="rvcard rvdone"><p class="rvbig">🎉 בדקתם את כל הסימונים!</p><p>כל מידע נמצא בקטגוריה שבחרתם. עכשיו אפשר לכתוב.</p>
+      <div class="acts row"><button class="btn" data-go="5">לכתיבת הטקסט ←</button><button class="btn sec" id="rvClose">חזרה לטבלה</button></div></div>`;
+    const i = Math.max(0, L.findIndex(h => h.id === rv.id)), h = L[i]; rv.id = h.id;
+    const c = catOf(h.cat), src = srcOf(h.src), sec = src.secs[h.sec], u = M.units(sec)[h.u];
+    const t = u ? u.text : h.text, a = u ? h.s : 0, z = u ? h.e : t.length;
+    const ctxS = Math.max(0, a - 140), ctxE = Math.min(t.length, z + 140);
+    const hint = M.catHint(h.text, h.cat, S.cats), oc = hint.other && catOf(hint.other.id);
+    const wl = ws => ws.map(w => `<b>${esc(w)}</b>`).join(', ');
+    return `<h1>בודקים את הסימונים</h1>${bar}
+    <div class="rvcard" style="--hb:${col(c).bg};--hd:${col(c).bd}">
+      <p class="muted small">טקסט ${srcNo(src.id)} · ${esc(src.title)}${src.secs.length > 1 ? ' · ' + esc(sec.t) : ''}${h.ok ? ' · ✓ כבר בדקתם' : ''}</p>
+      <blockquote class="rvtext">${ctxS ? '…' : ''}<span class="muted">${esc(t.slice(ctxS, a))}</span><mark>${esc(t.slice(a, z))}</mark><span class="muted">${esc(t.slice(z, ctxE))}</span>${ctxE < t.length ? '…' : ''}</blockquote>
+      <p class="rvq">סימנתם את זה בקטגוריה <span class="pill">${esc(c.t)}</span><br>האם המידע הזה באמת מספר על <b>${esc(c.t)}</b>${/[?؟]$/.test(c.t.trim()) ? "" : "?"}</p>
+      ${oc ? `<div class="fb rvhint">💡 יש כאן מילים כמו ${wl(hint.other.words)} – אולי זה מתאים יותר ל<b>${esc(oc.t)}</b>? קראו שוב ותחליטו.</div>` : hint.fit.length ? `<div class="fb ok rvhint">👍 יש כאן מילים שמתאימות ל${esc(c.t)}: ${wl(hint.fit)}.</div>` : ''}
+      ${rv.move ? `<p><b>לאיזו קטגוריה זה שייך?</b></p><div class="rvcats">${S.cats.filter(x => x.id !== c.id).map(x => `<button class="mk" data-rvto="${x.id}" style="--hb:${col(x).bg};--hd:${col(x).bd}"><span class="sw"></span>${esc(x.t)}</button>`).join('')}</div>
+        <div class="acts row"><button class="btn sec" id="rvBack">ביטול</button></div>`
+      : `<div class="acts row"><button class="btn" id="rvYes">✓ כן, זה מתאים</button><button class="btn sec" id="rvMove">🔀 זה שייך לקטגוריה אחרת</button><button class="btn sec" id="rvDel">🗑️ לא חשוב – למחוק</button></div>`}
+    </div>
+    <div class="rnav">${i > 0 ? `<button class="btn sec" data-rvgo="${L[i - 1].id}">→ הקודם</button>` : '<span></span>'}<button class="btn sec" id="rvClose">סיום הבדיקה</button>${i < L.length - 1 ? `<button class="btn sec" data-rvgo="${L[i + 1].id}">הבא ←</button>` : '<span></span>'}</div>`;
+  }
   function stepTable() {
+    if (rv) return stepReview();
+    const unchecked = S.hls.filter(h => !h.ok).length;
     const empty = S.cats.filter(c => !S.hls.some(h => h.cat === c.id));
     return `
     <h1>טבלת המיפוי</h1>
     <p class="muted">כל מה שסימנתם – מסודר לפי קטגוריות (מימין) ולפי טקסטים. אפשר למחוק פריט בלחיצה על ✕.</p>
     ${empty.length ? `<div class="fb">📌 עוד אין מידע בקטגוריות: <b>${empty.map(c => esc(c.t)).join(', ')}</b>. <button class="lnk" data-go="3">חזרה לסימון</button></div>` : ''}
+    ${unchecked ? `<div class="fb">✅ ${unchecked === S.hls.length ? 'עוד לא בדקתם את הסימונים' : `עוד ${unchecked} סימונים לא נבדקו`}: האם כל מידע נמצא בקטגוריה הנכונה? <button class="btn sm" id="rvStart">✅ בודקים את הסימונים</button></div>` : `<div class="fb ok">✅ בדקתם את כל הסימונים.</div>`}
     ${S.srcs.length < 2 ? `<div class="fb bad">לטקסט המסכם צריך מידע משני טקסטים לפחות. <button class="lnk" data-go="2">הוספת טקסט</button></div>` : ''}
     ${tableHTML(false)}
     <div class="acts row">
@@ -731,7 +767,19 @@
       $('#wAdd').onclick = () => addWord($('#wNew').value);
       $('#wNew').onkeydown = e => { if (e.key === 'Enter') addWord($('#wNew').value); };
     }
-    if (S.step === 4) {
+    $$('#rvStart').forEach(b => b.onclick = () => { rvNext(null); go(4); });
+    if (S.step === 4 && rv) {
+      const cur = () => S.hls.find(h => h.id === rv.id);
+      const show = () => { render(); scrollTo(0, 0); };
+      $$('#rvClose').forEach(b => b.onclick = () => { rv = null; show(); });
+      $$('[data-rvgo]').forEach(b => b.onclick = () => { rv = { id: b.dataset.rvgo }; show(); });
+      if ($('#rvYes')) $('#rvYes').onclick = () => { const h = cur(); h.ok = true; rvNext(h.id); show(); };
+      if ($('#rvMove')) $('#rvMove').onclick = () => { rv.move = 1; show(); };
+      if ($('#rvBack')) $('#rvBack').onclick = () => { rv.move = 0; show(); };
+      if ($('#rvDel')) $('#rvDel').onclick = () => { const h = cur(); pushUndo(); S.hls = S.hls.filter(x => x !== h); rvNext(h.id); show(); };
+      $$('[data-rvto]').forEach(b => b.onclick = () => { const h = cur(); pushUndo(); h.cat = b.dataset.rvto; h.ok = true; rvNext(h.id); show(); });
+    }
+    if (S.step === 4 && !rv) {
       $$('[data-hdel]').forEach(b => b.onclick = () => { pushUndo(); S.hls = S.hls.filter(h => h.id !== b.dataset.hdel); keep(); });
       $('#dlTable').onclick = tableDocx;
       $('#prTable').onclick = () => print();
