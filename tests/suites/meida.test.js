@@ -38,6 +38,7 @@ async function selectText(p, needle) {
     return String(getSelection());
   }, needle);
 }
+const catOf0 = st => st.cats.some(c => c.id === st.active);
 function checkDocx(file, must) {
   const py = cp.spawnSync('python3', ['-I', '-c', 'import zipfile,sys,xml.dom.minidom as m;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;[m.parseString(z.read(n)) for n in z.namelist()];print(z.read("word/document.xml").decode())', file], { encoding: 'utf8' });
   return py.status === 0 && must.every(t => py.stdout.includes(t));
@@ -157,6 +158,25 @@ function checkDocx(file, must) {
     st = await S();
     R.ok(st.hls.length === 5 && new Set(st.hls.map(h => h.src)).size === 2, T + '5 סימונים משני טקסטים: ' + st.hls.length);
     R.ok(await p.$$eval('table.mini tr', x => x.length) === 6, T + 'טבלה קטנה בצד: שורה לכל קטגוריה');
+    // עריכת קטגוריות במסך הסימון: שינוי שם, הוספה, מחיקה
+    await p.click('#catEdit');
+    await p.waitForSelector('.catpanel');
+    const mzon = await catId('מזון');
+    await p.fill(`.catpanel [data-cat="${mzon}"]`, 'מה הם אוכלים'); await p.press(`.catpanel [data-cat="${mzon}"]`, 'Tab');
+    st = await S();
+    R.ok(st.cats.find(c => c.id === mzon).t === 'מה הם אוכלים' && (await p.textContent(`[data-mk="${mzon}"]`)).includes('מה הם אוכלים') && st.hls.filter(h => h.cat === mzon).length === 2, T + 'עריכת קטגוריות: שינוי שם מעדכן את המרקר והסימונים נשארים');
+    await p.fill(`.catpanel [data-cat="${mzon}"]`, 'מזון'); await p.press(`.catpanel [data-cat="${mzon}"]`, 'Tab');
+    const nCats = st.cats.length;
+    await p.click('.catpanel [data-cadd]:not([data-cadd=""]) >> nth=0');
+    st = await S();
+    const added = st.cats[st.cats.length - 1];
+    R.ok(st.cats.length === nCats + 1 && st.active === added.id && await p.isVisible(`[data-mk="${added.id}"]`), T + 'עריכת קטגוריות: הוספה – מרקר חדש ופעיל');
+    await p.click(`.catpanel [data-cdel="${added.id}"]`);
+    st = await S();
+    R.ok(st.cats.length === nCats && !(await p.$(`[data-mk="${added.id}"]`)) && catOf0(st), T + 'עריכת קטגוריות: מחיקה');
+    await hScroll('עריכת קטגוריות');
+    await p.click('#catDone');
+    R.ok(!(await p.$('.catpanel')), T + 'עריכת קטגוריות: סיום סוגר את הלוח');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-3-${dev.name}.png`, fullPage: !dev.m });
     await p.click('.rside [data-go="4"]');
 

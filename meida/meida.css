@@ -284,3 +284,8 @@ table.map li .x { min-width: 28px; min-height: 28px; }
 .btn.sm { min-height: 38px; padding: 4px 12px; font-size: .92rem; }
 @media (prefers-reduced-motion: reduce) { .rvbar span { transition: none; } }
 @media print { .okm { display: none; } }
+
+/* עריכת קטגוריות במסך הסימון */
+.catpanel { margin: 8px 0 12px; }
+.catpanel h3 { margin: 0 0 4px; }
+.catpanel .cats { margin-top: 8px; }

@@ -66,7 +66,7 @@
     wire();
     saveNow();
   }
-  function go(n) { S.step = n; if (n !== 4) rv = null; render(); scrollTo(0, 0); }
+  function go(n) { S.step = n; if (n !== 4) rv = null; if (n !== 3) catEdit = false; render(); scrollTo(0, 0); }
   function keep() { const y = scrollY; render(); scrollTo(0, y); }
 
   function download(name, data, type) {
@@ -81,9 +81,14 @@
   function saveWork() { download(`עבודה – ${topicName()}.json`, JSON.stringify(S), 'application/json'); }
 
   /* ---------- שלב 1: נושא וקטגוריות ---------- */
-  function stepTopic() {
+  /* עריכת קטגוריות – אותו עורך בשלב 1 ובמסך הסימון */
+  function catsEditor() {
     const type = M.TYPES.find(t => t.id === S.type) || M.TYPES[0];
     const sugg = type.cats.filter(t => !S.cats.some(c => c.t === t));
+    return `<div class="cats">${S.cats.map((c, i) => `<div class="catrow"><span class="sw" style="background:${col(c).bg};border-color:${col(c).bd}" aria-hidden="true"></span><input class="inp" data-cat="${c.id}" value="${esc(c.t)}" aria-label="קטגוריה ${i + 1}" placeholder="שם הקטגוריה"><button class="x" data-cdel="${c.id}" aria-label="מחיקת הקטגוריה" ${S.cats.length <= 1 ? 'disabled' : ''}>✕</button></div>`).join('')}</div>
+      ${S.cats.length < M.MAX_CATS ? `<div class="sugg"><span class="muted small">רעיונות:</span> ${sugg.map(t => `<button class="chip" data-cadd="${esc(t)}">+ ${esc(t)}</button>`).join('')}<button class="chip" data-cadd="">+ קטגוריה משלי</button></div>` : ''}`;
+  }
+  function stepTopic() {
     const has = S.srcs.length || S.hls.length;
     return `
     <section class="hero">
@@ -101,8 +106,7 @@
     <div class="card">
       <h2>2. קטגוריות – מה אני רוצה לדעת על הדמות?</h2>
       <p class="muted small">לכל קטגוריה מרקר בצבע משלה. בטקסטים תסמנו בצבע הזה כל מידע ששייך לקטגוריה. (2–${M.MAX_CATS} קטגוריות)</p>
-      <div class="cats">${S.cats.map((c, i) => `<div class="catrow"><span class="sw" style="background:${col(c).bg};border-color:${col(c).bd}" aria-hidden="true"></span><input class="inp" data-cat="${c.id}" value="${esc(c.t)}" aria-label="קטגוריה ${i + 1}" placeholder="שם הקטגוריה"><button class="x" data-cdel="${c.id}" aria-label="מחיקת הקטגוריה" ${S.cats.length <= 1 ? 'disabled' : ''}>✕</button></div>`).join('')}</div>
-      ${S.cats.length < M.MAX_CATS ? `<div class="sugg"><span class="muted small">רעיונות:</span> ${sugg.map(t => `<button class="chip" data-cadd="${esc(t)}">+ ${esc(t)}</button>`).join('')}<button class="chip" data-cadd="">+ קטגוריה משלי</button></div>` : ''}
+      ${catsEditor()}
     </div>
     <div class="rnav end"><button class="btn" data-go="2" ${S.cats.some(c => c.t.trim()) ? '' : 'disabled'}>לבחירת הטקסטים ←</button></div>
     <p class="note">מה שאתם כותבים לא נשלח לשום מקום. העבודה נשמרת רק במכשיר הזה ובקבצים שאתם מורידים.</p>`;
@@ -315,7 +319,9 @@
       <button class="mk tool${S.mode === 'word' ? ' on' : ''}" data-mode="word" aria-pressed="${S.mode === 'word'}">📖 מילה קשה</button>
       <button class="mk tool${S.mode === 'erase' ? ' on' : ''}" data-mode="erase" aria-pressed="${S.mode === 'erase'}">🧽 מחיקה</button>
       <button class="mk tool" id="undo" ${undoStack.length ? '' : 'disabled'}>↶ ביטול</button>
+      <button class="mk tool${catEdit ? ' on' : ''}" id="catEdit" aria-expanded="${catEdit}">✏️ עריכת קטגוריות</button>
     </div>
+    ${catEdit ? `<div class="box catpanel"><h3>✏️ הקטגוריות שלי</h3><p class="muted small">משנים שם, מוחקים (✕) או מוסיפים קטגוריה. הסימונים נשארים בקטגוריה שלהם גם אחרי שינוי שם.</p>${catsEditor()}<div class="acts row"><button class="btn sm" id="catDone">סיום עריכה</button></div></div>` : ''}
     <div class="how small">${S.mode === 'erase' ? '🧽 <b>מצב מחיקה:</b> לוחצים על סימון כדי למחוק אותו.' : S.mode === 'word' ? '📖 <b>מילה קשה:</b> מסמנים מילה בטקסט – והיא נכנסת לרשימת המילים.' : `🖍️ בוחרים מרקר, ואז ${touch ? '<b>לוחצים על משפט</b> – או לוחצים לחיצה ארוכה, בוחרים קטע ולוחצים "🖍️ סימון"' : '<b>גוררים עם העכבר על הקטע</b> – או לוחצים על משפט שלם'}. כל סימון נכנס לבד לטבלת המיפוי.`}</div>
     <div class="rlayout">
       <div class="rmain">
@@ -357,7 +363,7 @@
 
   /* מיקום בתוך יחידה = אורך הטקסט מתחילת היחידה עד הנקודה (הטקסט המוצג זהה לטקסט המקורי) */
   function offsetIn(unit, node, off) { const r = document.createRange(); r.setStart(unit, 0); r.setEnd(node, off); return r.toString().length; }
-  let undoStack = [];
+  let undoStack = [], catEdit = false;
   const pushUndo = () => { undoStack.push(JSON.stringify({ hls: S.hls, words: S.words })); if (undoStack.length > 30) undoStack.shift(); };
 
   function applyRange(range) {
@@ -678,7 +684,33 @@
     addTab = k; [['#srcWiki', 'wiki'], ['#srcPaste', 'paste'], ['#srcFile', 'file']].forEach(([sel, t]) => { const el = $(sel); if (el) el.hidden = k !== t; });
   }
 
+  function wireCats() {
+    $$('[data-cat]').forEach(i => {
+      i.oninput = () => {
+        catOf(i.dataset.cat).t = i.value; S.catsTouched = true; saveSoon();
+        /* במסך הסימון – השם מתעדכן מיד על המרקר (בלי לצייר מחדש, כדי לא לאבד את מקום ההקלדה) */
+        const mk = $(`[data-mk="${i.dataset.cat}"]`);
+        if (mk && mk.childNodes[1]) mk.childNodes[1].textContent = (i.value || '(בלי שם)') + ' ';
+      };
+    });
+    $$('[data-cdel]').forEach(b => b.onclick = () => {
+      const id = b.dataset.cdel, n = S.hls.filter(h => h.cat === id).length;
+      if (n && !confirm(`בקטגוריה הזו יש ${n} סימונים. למחוק אותם?`)) return;
+      S.cats = S.cats.filter(c => c.id !== id); S.hls = S.hls.filter(h => h.cat !== id); S.catsTouched = true;
+      if (!catOf(S.active)) S.active = S.cats[0].id;
+      keep();
+    });
+    $$('[data-cadd]').forEach(b => b.onclick = () => {
+      const used = new Set(S.cats.map(c => c.c)), c = [...Array(M.MAX_CATS).keys()].find(k => !used.has(k));
+      const nc = { id: uid('c'), t: b.dataset.cadd, c };
+      S.cats.push(nc); S.catsTouched = true;
+      if (S.step === 3) { S.active = nc.id; S.mode = 'mark'; }
+      keep();
+      if (!b.dataset.cadd) { const ins = $$('[data-cat]'); ins[ins.length - 1].focus(); }
+    });
+  }
   function wire() {
+    wireCats();
     $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
     $$('#dlWork').forEach(b => b.onclick = saveWork);
     if (S.step === 1) {
@@ -687,19 +719,6 @@
         S.type = b.dataset.type;
         if (!S.catsTouched && !S.hls.length) { S.cats = catsFor(S.type); S.active = S.cats[0].id; }
         keep();
-      });
-      $$('[data-cat]').forEach(i => i.oninput = () => { catOf(i.dataset.cat).t = i.value; S.catsTouched = true; saveSoon(); });
-      $$('[data-cdel]').forEach(b => b.onclick = () => {
-        const id = b.dataset.cdel, n = S.hls.filter(h => h.cat === id).length;
-        if (n && !confirm(`בקטגוריה הזו יש ${n} סימונים. למחוק אותם?`)) return;
-        S.cats = S.cats.filter(c => c.id !== id); S.hls = S.hls.filter(h => h.cat !== id); S.catsTouched = true;
-        if (!catOf(S.active)) S.active = S.cats[0].id;
-        keep();
-      });
-      $$('[data-cadd]').forEach(b => b.onclick = () => {
-        const used = new Set(S.cats.map(c => c.c)), c = [...Array(M.MAX_CATS).keys()].find(k => !used.has(k));
-        S.cats.push({ id: uid('c'), t: b.dataset.cadd, c }); S.catsTouched = true; keep();
-        if (!b.dataset.cadd) { const ins = $$('[data-cat]'); ins[ins.length - 1].focus(); }
       });
       const nw = $('#newWork');
       if (nw) nw.onclick = () => { if (confirm('למחוק את העבודה השמורה ולהתחיל מחדש? (כדאי קודם לשמור קובץ עבודה)')) { S = fresh(); undoStack = []; localStorage.removeItem(KEY); render(); } };
@@ -740,6 +759,8 @@
       $$('[data-sec]').forEach(b => b.onclick = () => { src.sec = +b.dataset.sec; render(); if (b.closest('.rnav')) $('#reader').scrollIntoView({ block: 'start' }); });
       $$('[data-mk]').forEach(b => b.onclick = () => { S.active = b.dataset.mk; S.mode = 'mark'; keep(); });
       $$('[data-mode]').forEach(b => b.onclick = () => { S.mode = S.mode === b.dataset.mode ? 'mark' : b.dataset.mode; keep(); });
+      $('#catEdit').onclick = () => { catEdit = !catEdit; keep(); };
+      $$('#catDone').forEach(b => b.onclick = () => { catEdit = false; keep(); });
       $('#undo').onclick = () => { const u = undoStack.pop(); if (!u) return; const o = JSON.parse(u); S.hls = o.hls; S.words = o.words; keep(); };
       reader.addEventListener('click', clickUnit);
       reader.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.sn')) { e.preventDefault(); clickUnit(e); } });
