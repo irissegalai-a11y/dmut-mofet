@@ -508,3 +508,4 @@ html.th-b .hero .frames svg, html.th-b .hero .frames svg:nth-child(n) { transfor
 .hero .pf { gap: 10px; align-self: flex-start; }
 html.th-b .hero .frames { align-items: flex-start; }
 .hero .pf figcaption { line-height: 1.3; }
+html.th-b .hero h1 .gold { color: inherit; }
