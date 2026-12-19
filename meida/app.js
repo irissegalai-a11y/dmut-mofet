@@ -62,7 +62,8 @@
     if (S.step > 2 && !S.srcs.length) S.step = 2;
     S.maxStep = Math.max(S.maxStep || 1, S.step);
     const body = [null, stepTopic, stepSources, stepMark, stepTable, stepWrite, stepCheck][S.step]();
-    app.innerHTML = stepper() + `<div class="stage s${S.step}">${body}</div>`;
+    const saveBar = S.step > 1 ? `<div class="savebar"><span class="muted small">✓ נשמר אוטומטית במחשב הזה. עוברים מחשב או מסיימים להיום? שומרים קובץ.</span><button class="btn sec sm" id="saveTop">💾 שמירה לקובץ</button></div>` : '';
+    app.innerHTML = stepper() + saveBar + `<div class="stage s${S.step}">${body}</div>`;
     const cl = S.step === 4 && S.v4 === 'clu';
     printArea.innerHTML = S.step === 2 && S.srcs.length ? srcsPrintHTML() : S.step === 4 ? (cl ? cluHTML(true) : tableHTML(true)) : S.step === 6 ? finalHTML(true) : '';
     printArea.className = S.step === 4 && !cl ? 'land' : '';
@@ -997,6 +998,7 @@
     wireCats();
     $$('[data-go]').forEach(b => b.onclick = () => go(+b.dataset.go));
     $$('#dlWork').forEach(b => b.onclick = saveWork);
+    $$('#saveTop').forEach(b => b.onclick = saveWork);
     if (S.step === 1) {
       $('#topic').oninput = e => { S.topic = e.target.value; saveSoon(); };
       $$('[data-one]').forEach(b => b.onclick = () => { S.one = b.dataset.one === '1'; keep(); });

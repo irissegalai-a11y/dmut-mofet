@@ -369,3 +369,7 @@ textarea.wr.drop { outline: 3px dashed var(--brand); background: #f1fafc; }
 .onepick{display:flex;flex-wrap:wrap;gap:8px}
 .onepick .chip{font-size:1rem;padding:10px 14px}
 .onepick .chip:disabled{opacity:.45;cursor:not-allowed}
+
+/* שמירה לקובץ – תמיד בראש המסך */
+.savebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f3f8f9;border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin:-6px 0 14px}
+@media print{.savebar{display:none}}

@@ -397,7 +397,10 @@ function checkDocx(file, must) {
     await p.fill('#pTitle', 'מרים אור (דמות לדוגמה)');
     await p.fill('#pText', 'מרים אור נולדה בכפר קטן ליד הים, והייתה הבת הצעירה במשפחה גדולה. בשנת 1950 הקימה בית ספר לאחיות, ועבדה בו שנים רבות. היא לימדה מאות תלמידות, ורבות מהן עובדות היום בבתי חולים בכל הארץ.');
     await p.click('#pGo'); await p.waitForFunction(() => MEIDAAPP.S.srcs.length === 1);
-    R.ok(!(await p.$('[data-tab="wiki"]')) && !(await p.$('#pTo option[value=""]')), 'טקסט אחד: אי אפשר להוסיף טקסט שני');
+    { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#saveTop')]);
+      const f = path.join(tmp, 'one-work.json'); await dl.saveAs(f);
+      R.ok(JSON.parse(fs.readFileSync(f, 'utf8')).srcs.length === 1, 'שמירה לקובץ מראש המסך'); }
+    R.ok(!(await p.$('[data-tab="wiki"]')) && !(await p.$('#pTo option[value=""]')),'טקסט אחד: אי אפשר להוסיף טקסט שני');
     await p.click('.rnav [data-go="3"]'); await p.waitForSelector('#reader');
     R.ok(!(await p.$('.stab.add')), 'טקסט אחד: אין "+ טקסט" בסימון');
     await p.click('#reader .sn >> nth=0');
