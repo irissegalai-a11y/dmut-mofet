@@ -139,7 +139,7 @@
       <ul class="traits" aria-label="מה הופך דמות למופת"><li>אומץ</li><li>נחישות</li><li>חזון</li><li>נתינה</li><li>פריצת דרך</li></ul>
       <p class="sub">קוראים כמה טקסטים על הדמות, מסמנים מידע במרקרים צבעוניים, מסדרים אותו בטבלה – וכותבים טקסט מידעי משלכם.</p>
       <div class="resume">
-        ${has ? `<span>📂 עבודה שמורה: <b>${esc(topicName())}</b></span><button class="btn" data-go="${Math.min(Math.max(S.maxStep, 2), 6)}">ממשיכים מאיפה שהפסקתי</button><button class="btn sec" id="newWork">🗑️ עבודה חדשה</button>` : ''}
+        ${has ? `<span>📂 עבודה שמורה: <b>${esc(topicName())}</b></span><button class="btn" data-go="${Math.min(Math.max(S.maxStep, 2), 6)}">ממשיכים מאיפה שהפסקתי</button><button class="btn sec" id="newWork">🗑️ עבודה חדשה</button>` : ''}${!has && S.topic.trim() ? '<button class="btn sec" id="newWork">🗑️ עבודה חדשה</button>' : ''}
         <label class="btn sec file">📂 פתיחת קובץ עבודה<input type="file" id="openWork" accept=".json,application/json" hidden></label>
       </div>
     </section>

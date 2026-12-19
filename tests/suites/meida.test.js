@@ -394,6 +394,11 @@ function checkDocx(file, must) {
   // מצב טקסט אחד: אין דרישה לשני מקורות, אין הנחיית שילוב, אפשר רק טקסט אחד
   { const ctx = await H.context(b); const p = await H.page(ctx);
     await p.goto(s.url + '/meida.html'); await p.waitForSelector('#topic');
+    R.ok(!(await p.$('#newWork')), 'בלי עבודה – אין "עבודה חדשה"');
+    await p.fill('#topic', 'מרים אור (דמות לדוגמה)'); await p.click('[data-one="0"]');
+    R.ok(!!(await p.$('#newWork')), 'יש רק שם דמות – יש "עבודה חדשה"');
+    p.once('dialog', d => d.accept()); await p.click('#newWork');
+    R.ok(await p.inputValue('#topic') === '', 'עבודה חדשה מנקה את שם הדמות');
     await p.click('[data-one="1"]');
     R.ok(await p.evaluate(() => MEIDAAPP.S.one === true), 'טקסט אחד: נבחר');
     await p.click('.rnav [data-go="2"]');
