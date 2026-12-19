@@ -503,3 +503,8 @@ html.th-b .hero .frames svg, html.th-b .hero .frames svg:nth-child(n) { transfor
   html.th-b .hero .frames { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; gap: 10px 6px; }
   .hero .pf { width: auto; }
 }
+/* דיוקנאות: כולם באותו גובה, מרווח קבוע בין התמונה לשם */
+.hero .pf:nth-child(odd) .ph, .hero .pf .ph { transform: none; }
+.hero .pf { gap: 10px; align-self: flex-start; }
+html.th-b .hero .frames { align-items: flex-start; }
+.hero .pf figcaption { line-height: 1.3; }
