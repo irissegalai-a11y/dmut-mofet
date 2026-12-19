@@ -106,6 +106,17 @@ function checkDocx(file, must) {
     p.once('dialog', d => d.accept()); await p.click(`[data-pdel="${st0.srcs[1].id}|${n0}"]`);
     R.ok((await S()).srcs[1].secs.length === n0, T + 'מחיקת קטע');
     await hScroll('טקסטים');
+    // הדפסה ידנית: הטקסטים נקיים + טבלת מיפוי ריקה
+    { const [dls] = await Promise.all([p.waitForEvent('download'), p.click('#dlSrcs')]);
+      const fs2 = path.join(tmp, (dev.m ? 'm' : 'd') + '-srcs.docx'); await dls.saveAs(fs2);
+      R.ok(checkDocx(fs2, ['טקסט 1', 'טקסט 2', 'w:br w:type="page"', 'טבלת מיפוי']) && !/\[\d\]/.test(require('child_process').execFileSync('python3', ['-I', '-c', 'import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).read("word/document.xml").decode())', fs2]).toString()), T + 'הטקסטים כקובץ Word נקי');
+      await p.emulateMedia({ media: 'print' });
+      const pp = await p.evaluate(() => ({ n: document.querySelectorAll('#printArea .ptext').length, blank: document.querySelectorAll('#printArea table.blank tbody tr').length, txt: document.querySelector('#printArea').textContent }));
+      R.ok(pp.n === 3 && pp.blank === 5 && !/\[\d\]|דרוש מקור/.test(pp.txt), T + 'הדפסת הטקסטים: ' + JSON.stringify({ n: pp.n, blank: pp.blank }));
+      await p.emulateMedia({ media: 'screen' });
+      await p.uncheck('#mTable');
+      R.ok(await p.evaluate(() => !document.querySelector('#printArea table.blank')), T + 'הדפסה בלי טבלה ריקה');
+      await p.check('#mTable'); }
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-2-${dev.name}.png`, fullPage: true });
     await p.click('.rnav [data-go="3"]');
 

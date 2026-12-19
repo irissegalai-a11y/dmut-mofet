@@ -62,7 +62,7 @@
     const body = [null, stepTopic, stepSources, stepMark, stepTable, stepWrite, stepCheck][S.step]();
     app.innerHTML = stepper() + `<div class="stage s${S.step}">${body}</div>`;
     const cl = S.step === 4 && S.v4 === 'clu';
-    printArea.innerHTML = S.step === 4 ? (cl ? cluHTML(true) : tableHTML(true)) : S.step === 6 ? finalHTML(true) : '';
+    printArea.innerHTML = S.step === 2 && S.srcs.length ? srcsPrintHTML() : S.step === 4 ? (cl ? cluHTML(true) : tableHTML(true)) : S.step === 6 ? finalHTML(true) : '';
     printArea.className = S.step === 4 && !cl ? 'land' : '';
     wire();
     saveNow();
@@ -172,7 +172,46 @@
         <label class="btn file">📄 בחירת קובץ<input type="file" id="pFile" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
       </div>
     </div>` : `<p class="fb">יש כבר ${M.MAX_SRC} טקסטים. כדי להחליף טקסט – מסירים אחד (🗑️) ומוסיפים אחר.</p>`}
+    ${S.srcs.length ? `<div class="card manual">
+      <h2>🖨️ עובדים על דף? הטקסטים נקיים להדפסה</h2>
+      <p class="muted small">כל הטקסטים שהוספתם – בלי פרסומות, קישורים והערות שוליים, בכתב גדול ומרווח ועם שוליים רחבים לסימון במרקר ולהערות. בסוף – טבלת מיפוי ריקה למילוי ביד.</p>
+      <label class="tg"><input type="checkbox" id="mTable" ${S.opts.mTable === false ? '' : 'checked'}> להוסיף טבלת מיפוי ריקה</label>
+      <div class="acts row"><button class="btn" id="prSrcs">🖨️ הדפסת הטקסטים</button><button class="btn sec" id="dlSrcs">⬇️ הורדה כקובץ Word</button></div>
+    </div>` : ''}
     <div class="rnav"><button class="btn sec" data-go="1">→ נושא וקטגוריות</button><button class="btn" data-go="3" ${S.srcs.length ? '' : 'disabled'}>לסימון בטקסטים ←</button></div>`;
+  }
+  /* הדפסה ידנית: הטקסטים נקיים + טבלת מיפוי ריקה */
+  const showHead = (src, sec) => src.secs.length > 1 || (sec.t && sec.t !== 'פתיחה');
+  function srcsPrintHTML() {
+    const blank = S.opts.mTable !== false;
+    return `<div class="pname">שם: ____________________ &nbsp; כיתה: ______ &nbsp; הדמות: ${esc(S.topic || '____________')}</div>
+    ${S.srcs.map((src, i) => `<section class="ptext${i ? ' pbreak' : ''}"><h1 class="ptitle">טקסט ${i + 1}: ${esc(src.title)}</h1><p class="psrc">מקור: ${srcLine(src)}</p>
+      ${src.secs.map(sec => { let out = showHead(src, sec) ? `<h2>${esc(sec.t)}</h2>` : '', inList = false;
+        M.units(sec).forEach(u => { if (u.li && !inList) { out += '<ul>'; inList = true; } if (!u.li && inList) { out += '</ul>'; inList = false; } out += u.li ? `<li>${esc(u.text)}</li>` : `<p>${esc(u.text)}</p>`; });
+        return out + (inList ? '</ul>' : ''); }).join('')}
+    </section>`).join('')}
+    ${blank ? `<section class="ptext pbreak"><h1 class="ptitle">טבלת מיפוי – ${esc(S.topic || '')}</h1>
+      <table class="map blank"><thead><tr><th class="cat">קטגוריה</th>${S.srcs.map((x, i) => `<th>טקסט ${i + 1}</th>`).join('')}</tr></thead>
+      <tbody>${S.cats.map(c => `<tr><th class="cat" style="--hb:${col(c).bg};--hd:${col(c).bd}">${esc(c.t)}</th>${S.srcs.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table></section>` : ''}`;
+  }
+  function srcsDocx() {
+    const PB = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    let body = M.wP([{ t: `שם: ____________________   כיתה: ______   הדמות: ${S.topic || '____________'}`, sz: 22 }], { after: 240 });
+    S.srcs.forEach((src, i) => {
+      if (i) body += PB;
+      body += M.wP([{ t: `טקסט ${i + 1}: ${src.title}`, b: true, sz: 34 }], { after: 80 }) + M.wP([{ t: 'מקור: ' + srcPlain(src), sz: 20, color: '555555' }], { after: 240 });
+      src.secs.forEach(sec => {
+        if (showHead(src, sec)) body += M.wP([{ t: sec.t, b: true, sz: 28 }], { after: 100 });
+        M.units(sec).forEach(u => { body += M.wP([{ t: (u.li ? '• ' : '') + u.text, sz: 28 }], { after: 160, line: 420 }); });
+      });
+    });
+    if (S.opts.mTable !== false) {
+      const n = S.srcs.length, widths = [2400, ...S.srcs.map(() => Math.floor(7500 / n))];
+      body += PB + M.wP([{ t: `טבלת מיפוי – ${S.topic || ''}`, b: true, sz: 34 }], { center: true, after: 200 })
+        + M.wTable([[{ fill: 'E3F1F4', paras: [[{ t: 'קטגוריה', b: true }]] }, ...S.srcs.map((x, i) => ({ fill: 'E3F1F4', paras: [[{ t: `טקסט ${i + 1}`, b: true }]] }))],
+          ...S.cats.map(c => [{ fill: M.hex(col(c).bg), paras: [[{ t: c.t, b: true }], [{ t: '' }], [{ t: '' }], [{ t: '' }], [{ t: '' }]] }, ...S.srcs.map(() => ({ paras: [] }))])], widths);
+    }
+    download(`הטקסטים – ${topicName()}.docx`, M.docx(body), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
 
   async function wikiApi(params) {
@@ -969,6 +1008,11 @@
     }
     if (S.step === 2) {
       wireTabs(app);
+      if ($('#prSrcs')) {
+        $('#prSrcs').onclick = () => print();
+        $('#dlSrcs').onclick = srcsDocx;
+        $('#mTable').onchange = e => { S.opts.mTable = e.target.checked; printArea.innerHTML = srcsPrintHTML(); saveNow(); };
+      }
       $$('[data-read]').forEach(b => b.onclick = () => { S.cur = b.dataset.read; go(3); });
       $$('[data-srm]').forEach(b => b.onclick = () => {
         const id = b.dataset.srm, n = S.hls.filter(h => h.src === id).length;

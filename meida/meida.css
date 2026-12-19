@@ -351,3 +351,16 @@ textarea.wr.drop { outline: 3px dashed var(--brand); background: #f1fafc; }
 .tfitems { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: .84rem; color: var(--muted); }
 .tfitems span::before { content: "• "; }
 @media print { .tf { display: none; } }
+
+/* הדפסה ידנית של הטקסטים */
+.manual h2 { margin-top: 0; }
+@media print {
+  .ptext { font-size: 14pt; line-height: 2; margin-left: 30mm; }
+  .ptext.pbreak { break-before: page; }
+  .ptext h2 { font-size: 15pt; margin: 10pt 0 2pt; }
+  .ptext p, .ptext li { margin: 0 0 8pt; }
+  .psrc { font-size: 10pt; color: #555; line-height: 1.4; }
+  .ptext:has(table.blank) { margin-left: 0; }
+  table.map.blank td { height: 32mm; }
+  table.map.blank th.cat { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
