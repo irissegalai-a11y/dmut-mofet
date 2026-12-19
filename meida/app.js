@@ -95,6 +95,30 @@
     m.querySelector('.x').onclick = () => { m.hidden = true; };
   }
 
+  /* ---------- דיוקנאות בבאנר: דמויות מופת יהודיות. התמונות נטענות מוויקיפדיה העברית (כמו תמונות הערכים),
+     נשמרות במכשיר לשבוע; בלי רשת – צללית בצבע. ---------- */
+  const HEROES = [['בנימין זאב הרצל', 'הרצל', '#2f6f6a'], ['אליעזר בן-יהודה', 'אליעזר בן־יהודה', '#2c5fa8'], ['רחל המשוררת', 'רחל המשוררת', '#8a5a9e'],
+    ['חנה סנש', 'חנה סנש', '#c9963b'], ['גולדה מאיר', 'גולדה מאיר', '#3d5a98'], ['אילן רמון', 'אילן רמון', '#1f6f68']];
+  const PKEY = 'meida-portraits';
+  let heroImg = (() => { try { const o = JSON.parse(localStorage.getItem(PKEY) || 'null'); return o && Date.now() - o.t < 7 * 864e5 ? o.m : null; } catch (e) { return null; } })();
+  let heroAsked = false;
+  const silhouette = c => `<svg viewBox="0 0 60 76" aria-hidden="true"><rect width="60" height="76" fill="#f6efe1"/><circle cx="30" cy="30" r="12" fill="${c}"/><path d="M10 76c2-16 10-24 20-24s18 8 20 24z" fill="${c}"/></svg>`;
+  const heroFrames = () => `<div class="frames" role="list" aria-label="דמויות מופת">${HEROES.map(([t, name, c]) => `<figure class="pf" role="listitem"><span class="ph">${heroImg && heroImg[t] ? `<img src="${esc(heroImg[t])}" alt="" loading="lazy">` : silhouette(c)}</span><figcaption>${esc(name)}</figcaption></figure>`).join('')}</div>`;
+  async function loadHeroes() {
+    if (heroImg || heroAsked) return; heroAsked = true;
+    try {
+      const d = await wikiApi({ action: 'query', titles: HEROES.map(h => h[0]).join('|'), redirects: '1', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '200', pilimit: '10' });
+      const q = d && d.query; if (!q || !q.pages) return;
+      const back = {}; [].concat(q.normalized || [], q.redirects || []).forEach(r => { back[r.to] = back[r.from] || r.from; });
+      const m = {};
+      q.pages.forEach(pg => { const t = back[pg.title] || pg.title; if (pg.thumbnail && /^https:\/\/upload\.wikimedia\.org\//.test(pg.thumbnail.source) && HEROES.some(h => h[0] === t)) m[t] = pg.thumbnail.source; });
+      if (!Object.keys(m).length) return;
+      heroImg = m;
+      try { localStorage.setItem(PKEY, JSON.stringify({ t: Date.now(), m })); } catch (e) { /* אין מקום – לא נורא */ }
+      const f = document.querySelector('#app .hero .frames'); if (f) f.outerHTML = heroFrames();
+    } catch (e) { /* בלי רשת – נשארות הצלליות */ }
+  }
+
   /* ---------- שלב 1: נושא וקטגוריות ---------- */
   /* עריכת קטגוריות – אותו עורך בשלב 1 ובמסך הסימון */
   function catsEditor() {
@@ -108,7 +132,7 @@
     return `
     <section class="hero">
       <svg class="medal" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a1"/><stop offset=".55" stop-color="#e7b43c"/><stop offset="1" stop-color="#b9821c"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="none" stroke="url(#gm)" stroke-width="3" opacity=".7"/><path d="M50 12l10.6 23.4 25.6 2.8-19.1 17.3 5.4 25.2L50 67.9 27.5 80.7l5.4-25.2L13.8 38.2l25.6-2.8z" fill="url(#gm)"/></svg>
-      <div class="frames" aria-hidden="true"><svg viewBox="0 0 60 76" aria-hidden="true"><rect x="2" y="2" width="56" height="72" rx="6" fill="#e9f3ef" stroke="#c9963b" stroke-width="3"/><circle cx="30" cy="30" r="11" fill="#2f6f6a"/><path d="M12 68c2-14 10-21 18-21s16 7 18 21z" fill="#2f6f6a"/></svg><svg viewBox="0 0 60 76" aria-hidden="true"><rect x="2" y="2" width="56" height="72" rx="6" fill="#fbe9e2" stroke="#c9963b" stroke-width="3"/><circle cx="30" cy="30" r="11" fill="#c8553d"/><path d="M12 68c2-14 10-21 18-21s16 7 18 21z" fill="#c8553d"/></svg><svg viewBox="0 0 60 76" aria-hidden="true"><rect x="2" y="2" width="56" height="72" rx="6" fill="#e8edf8" stroke="#c9963b" stroke-width="3"/><circle cx="30" cy="30" r="11" fill="#3d5a98"/><path d="M12 68c2-14 10-21 18-21s16 7 18 21z" fill="#3d5a98"/></svg><svg viewBox="0 0 60 76" aria-hidden="true"><rect x="2" y="2" width="56" height="72" rx="6" fill="#f3eaf7" stroke="#c9963b" stroke-width="3"/><circle cx="30" cy="30" r="11" fill="#8a5a9e"/><path d="M12 68c2-14 10-21 18-21s16 7 18 21z" fill="#8a5a9e"/></svg><svg viewBox="0 0 60 76" aria-hidden="true"><rect x="2" y="2" width="56" height="72" rx="6" fill="#fbf1dc" stroke="#c9963b" stroke-width="3"/><circle cx="30" cy="30" r="11" fill="#d39a2c"/><path d="M12 68c2-14 10-21 18-21s16 7 18 21z" fill="#d39a2c"/></svg></div>
+      ${heroFrames()}
       <h1>דמויות <span class="gold">מופת</span></h1>
       <p class="kicker">אנשים שחלמו, העזו ושינו את העולם – ואתם תספרו את הסיפור שלהם</p>
       <ul class="traits" aria-label="מה הופך דמות למופת"><li>אומץ</li><li>נחישות</li><li>חזון</li><li>נתינה</li><li>פריצת דרך</li></ul>
@@ -1020,6 +1044,7 @@
     $$('#saveTop').forEach(b => b.onclick = saveWork);
     if (S.step === 1) {
       $('#topic').oninput = e => { S.topic = e.target.value; saveSoon(); };
+      loadHeroes();
       $$('[data-one]').forEach(b => b.onclick = () => { S.one = b.dataset.one === '1'; keep(); });
       $$('[data-type]').forEach(b => b.onclick = () => {
         S.type = b.dataset.type;

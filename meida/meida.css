@@ -443,7 +443,7 @@ h1 { color: var(--night); }
 .hero .frames { display: none; }
 html.th-b {
   --bg: #fbf6ec; --line: #eadfca; --brand: #1f6f68; --brand-dark: #165650; --brand-soft: #e3f1ee;
-  --gold: #c9963b; --gold-soft: #fdf3df; --night: #24413f; --night2: #1f6f68; --coral: #d2573c;
+  --gold: #c9963b; --gold-soft: #fdf3df; --night: #24413f; --night2: #1f6f68; --coral: #2c5fa8;
   --serif: 'Frank Ruhl Libre', 'David Libre', serif;
 }
 html.th-b body { background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%23e9dcc3' fill-opacity='.45'%3E%3Ccircle cx='20' cy='30' r='1.6'/%3E%3Ccircle cx='110' cy='80' r='1.2'/%3E%3Ccircle cx='70' cy='140' r='1.4'/%3E%3C/g%3E%3C/svg%3E"); }
@@ -469,17 +469,32 @@ html.th-b .hero .traits li:nth-child(5n+1) { border-color: #2f6f6a; } html.th-b 
 html.th-b .hero .traits li:nth-child(5n+3) { border-color: #3d5a98; } html.th-b .hero .traits li:nth-child(5n+4) { border-color: #8a5a9e; }
 html.th-b .hero .resume span { color: var(--night); }
 html.th-b .hero .btn { background: var(--coral); border-color: var(--coral); color: #fff; }
-html.th-b .hero .btn:hover:not(:disabled) { background: #b9462f; }
+html.th-b .hero .btn:hover:not(:disabled) { background: #214a85; }
 html.th-b .hero .btn.sec { background: #fff; color: var(--coral); border-color: var(--coral); }
-html.th-b .hero .btn.sec:hover:not(:disabled) { background: #fdeee9; }
+html.th-b .hero .btn.sec:hover:not(:disabled) { background: #e8eff9; }
 html.th-b h1 { font-family: var(--serif); font-weight: 900; color: var(--night); }
 html.th-b h2 { font-family: var(--serif); font-weight: 700; color: var(--night); }
 html.th-b .s1 .card { border-top-color: var(--coral); }
 html.th-b .card { border-radius: 14px; }
-html.th-b .st.cur { box-shadow: 0 0 0 2px #fbe2d9; }
+html.th-b .st.cur { box-shadow: 0 0 0 2px #dbe6f6; }
 html.th-b .st.cur b { background: var(--coral); box-shadow: none; }
 html.th-b .credit::before { content: '❦'; color: var(--gold); letter-spacing: 0; font-size: 1.2rem; }
 @media (max-width: 600px) {
   html.th-b .hero .frames svg { width: 40px; height: 50px; } html.th-b .hero .frames svg:nth-child(3) { width: 48px; height: 60px; }
   html.th-b .hero h1 { font-size: 2rem; }
+}
+
+/* דיוקנאות בבאנר */
+html.th-b .hero .frames { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; margin: 0 auto 16px; }
+.hero .pf { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; }
+.hero .pf .ph { display: block; width: 80px; height: 100px; border-radius: 50% / 46%; overflow: hidden; background: #f6efe1;
+  border: 4px solid #fff; box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(90, 60, 20, .22); }
+.hero .pf .ph img, .hero .pf .ph svg { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; filter: sepia(.15); }
+.hero .pf figcaption { font-family: var(--serif, inherit); font-weight: 700; font-size: .86rem; line-height: 1.15; color: var(--night); text-align: center; }
+html.th-b .hero .frames svg, html.th-b .hero .frames svg:nth-child(n) { transform: none; width: 100%; height: 100%; filter: none; }
+.hero .pf:nth-child(odd) .ph { transform: translateY(6px); }
+@media (max-width: 600px) {
+  html.th-b .hero .frames { gap: 10px; }
+  .hero .pf { width: 70px; } .hero .pf .ph { width: 58px; height: 72px; border-width: 3px; }
+  .hero .pf figcaption { font-size: .74rem; } .hero .pf:nth-child(odd) .ph { transform: none; }
 }
