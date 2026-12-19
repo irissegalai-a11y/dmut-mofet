@@ -238,6 +238,29 @@ function checkDocx(file, must) {
     await p.click('#rvClose');
     await p.waitForSelector('table.map');
     R.ok(await p.$$eval('#app table.map .okm', x => x.length) === 5 && (await p.textContent('.stage')).includes('בדקתם את כל הסימונים'), T + 'בדיקה: ✓ בטבלה לכל סימון');
+    // אשכולות חשיבה
+    await p.click('[data-v4="clu"]');
+    await p.waitForSelector('.clu');
+    const cMr = await catId('מראה');
+    R.ok(await p.$$eval('#app .clucard', x => x.length) === 5, T + 'אשכולות: אשכול לכל קטגוריה');
+    await p.fill(`[data-badd="${cMr}"]`, 'גוף חלק'); await p.press(`[data-badd="${cMr}"]`, 'Enter');
+    await p.fill(`[data-badd="${cMr}"]`, 'שוחה מהר'); await p.click(`[data-bgo="${cMr}"]`);
+    await p.fill(`[data-badd="${cMr}"]`, 'זה משפט ארוך מדי בשביל אשכול חשיבה קצר'); await p.press(`[data-badd="${cMr}"]`, 'Enter');
+    let sc = await S();
+    R.ok(sc.clu[cMr].map(b => b.t).join('|') === 'גוף חלק|שוחה מהר' && (await p.textContent('.stage')).includes('ארוך מדי'), T + 'אשכולות: הוספה, ומשפט ארוך נחסם');
+    R.ok(await p.$$eval('#app .bub', x => x.length) === 2, T + 'אשכולות: הבועות מוצגות');
+    await hScroll('אשכולות');
+    await p.click(`[data-bdel^="${cMr}|"] >> nth=1`);
+    sc = await S();
+    R.ok(sc.clu[cMr].length === 1, T + 'אשכולות: מחיקה');
+    const [dlc] = await Promise.all([p.waitForEvent('download'), p.click('#dlClu')]);
+    const fc = path.join(tmp, (dev.m ? 'm' : 'd') + '-clu.docx'); await dlc.saveAs(fc);
+    R.ok(checkDocx(fc, ['אשכולות חשיבה', 'גוף חלק', 'w:bidiVisual']), T + 'אשכולות: קובץ Word');
+    await p.emulateMedia({ media: 'print' });
+    R.ok(await p.evaluate(() => document.querySelectorAll('#printArea .clucard').length) === 5, T + 'אשכולות: הדפסה');
+    await p.emulateMedia({ media: 'screen' });
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4c-${dev.name}.png`, fullPage: true });
+    await p.click('[data-v4="tbl"]'); await p.waitForSelector('table.map');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4-${dev.name}.png`, fullPage: true });
     await p.click('.rnav [data-go="5"]');
 
@@ -255,6 +278,7 @@ function checkDocx(file, must) {
       const v = await p.inputValue(`[data-d="p:${cid}"]`), stp = await S();
       R.ok(v.startsWith(tx) && stp.draft.paras[cid] === v && (stp.draft.used[cid] || []).length === 1 && await p.$eval(b, e => e.classList.contains('in')), T + 'לחיצה על משפט מהטבלה – נכנס לפסקה: ' + v.slice(0, 30));
       await p.fill(`[data-d="p:${cid}"]`, ''); await p.evaluate(c => { MEIDAAPP.S.draft.used[c] = []; }, cid); }
+    { const cid = id('מראה'); await p.click(`[data-bins^="${cid}|"]`); R.ok((await p.inputValue(`[data-d="p:${cid}"]`)).includes('גוף חלק'), T + 'מילה מהאשכול נכנסת לפסקה'); await p.fill(`[data-d="p:${cid}"]`, ''); }
     if (!dev.m) { const cid = id('מזון'), b = `[data-pull^="${cid}|"] >> nth=1`, ta = `[data-d="p:${cid}"]`;
       const tx = (await p.textContent(b)).trim();
       await p.dragAndDrop(b, ta);

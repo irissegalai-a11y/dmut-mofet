@@ -22,7 +22,7 @@
       v: 2, step: 1, maxStep: 1, topic: '', type: 'person', cats, catsTouched: false, active: cats[0].id, mode: 'mark',
       srcs: [], cur: '', hls: [], words: [],
       draft: { title: '', intro: '', paras: {}, heads: {}, used: {}, sum: '', more: '' },
-      view: { fs: 1, sent: false, nopar: false }, opts: { img: true, gloss: true }, manual: {},
+      view: { fs: 1, sent: false, nopar: false }, opts: { img: true, gloss: true }, manual: {}, clu: {}, v4: 'tbl',
     };
   }
   function load(o) { const S0 = Object.assign(fresh(), o || {}); S0.draft = Object.assign(fresh().draft, S0.draft || {}); return S0; }
@@ -61,8 +61,9 @@
     S.maxStep = Math.max(S.maxStep || 1, S.step);
     const body = [null, stepTopic, stepSources, stepMark, stepTable, stepWrite, stepCheck][S.step]();
     app.innerHTML = stepper() + `<div class="stage s${S.step}">${body}</div>`;
-    printArea.innerHTML = S.step === 4 ? tableHTML(true) : S.step === 6 ? finalHTML(true) : '';
-    printArea.className = S.step === 4 ? 'land' : '';
+    const cl = S.step === 4 && S.v4 === 'clu';
+    printArea.innerHTML = S.step === 4 ? (cl ? cluHTML(true) : tableHTML(true)) : S.step === 6 ? finalHTML(true) : '';
+    printArea.className = S.step === 4 && !cl ? 'land' : '';
     wire();
     saveNow();
   }
@@ -498,12 +499,68 @@
     </div>
     <div class="rnav">${i > 0 ? `<button class="btn sec" data-rvgo="${L[i - 1].id}">→ הקודם</button>` : '<span></span>'}<button class="btn sec" id="rvClose">סיום הבדיקה</button>${i < L.length - 1 ? `<button class="btn sec" data-rvgo="${L[i + 1].id}">הבא ←</button>` : '<span></span>'}</div>`;
   }
+  /* ---------- אשכולות חשיבה: הקטגוריה במרכז, מילים קצרות (במילים שלי) מסביב ---------- */
+  const CLU_MAX = 10, CLU_WORDS = 5;
+  const bubs = c => (S.clu[c.id] || (S.clu[c.id] = []));
+  let cluMsg = {};
+  function cluOne(c, print) {
+    const bs = bubs(c), n = bs.length;
+    /* מיקום על אליפסה סביב המרכז, באחוזים; הקווים ב-SVG באותן יחידות */
+    const pos = bs.map((b, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(n, 1); return [50 + 38 * Math.cos(a), 50 + 38 * Math.sin(a)]; });
+    return `<div class="clucard" style="--hb:${col(c).bg};--hd:${col(c).bd}">
+      <div class="clu">
+        <svg class="clulines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pos.map(([x, y]) => `<line x1="50" y1="50" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`).join('')}</svg>
+        <div class="cluc">${esc(c.t)}</div>
+        ${bs.map((b, i) => `<div class="bub" style="left:${pos[i][0].toFixed(1)}%;top:${pos[i][1].toFixed(1)}%"><span>${esc(b.t)}</span>${print ? '' : `<button class="x" data-bdel="${c.id}|${b.id}" aria-label="מחיקה">✕</button>`}</div>`).join('')}
+        ${!n && !print ? '<p class="cluempty muted small">עוד אין מילים באשכול</p>' : ''}
+      </div>
+      ${print ? '' : `<div class="cluadd">
+        <input class="inp" data-badd="${c.id}" placeholder="מילה או ביטוי קצר – במילים שלכם" aria-label="הוספה לאשכול ${esc(c.t)}" maxlength="60" ${n >= CLU_MAX ? 'disabled' : ''}>
+        <button class="btn sm" data-bgo="${c.id}" ${n >= CLU_MAX ? 'disabled' : ''}>➕ הוספה</button>
+      </div>
+      ${cluMsg[c.id] ? `<p class="fb bad small">${cluMsg[c.id]}</p>` : ''}
+      ${S.hls.some(h => h.cat === c.id) ? `<details class="cluidea"><summary>💡 מה סימנתי בקטגוריה הזו</summary><ul>${S.hls.filter(h => h.cat === c.id).map(h => `<li><button class="lnk" data-bidea="${c.id}|${h.id}">${esc(h.text)}</button></li>`).join('')}</ul><p class="muted small">לחיצה מעבירה את המשפט לתיבה – ושם מקצרים אותו למילה או לביטוי קצר.</p></details>` : ''}`}
+    </div>`;
+  }
+  function cluHTML(print) {
+    return `${print ? `<h1 class="ptitle">אשכולות חשיבה – ${esc(topicName())}</h1><div class="pname">שם: ____________________ &nbsp; כיתה: ______</div>` : ''}
+    <div class="clus">${S.cats.map(c => cluOne(c, print)).join('')}</div>`;
+  }
+  function addBub(cid, txt) {
+    const t = M.cleanLine(String(txt || '')).replace(/[.,;:]+$/, '').trim();
+    cluMsg = {};
+    if (!t) return;
+    const w = M.countWords(t);
+    if (w > CLU_WORDS) { cluMsg[cid] = `ארוך מדי (${w} מילים). באשכול כותבים מילה או ביטוי קצר – עד ${CLU_WORDS} מילים.`; keep(); const i = $(`[data-badd="${cid}"]`); if (i) { i.value = t; i.focus(); } return; }
+    const c = catOf(cid);
+    if (bubs(c).some(b => b.t === t)) { cluMsg[cid] = 'המילה הזו כבר באשכול.'; keep(); return; }
+    bubs(c).push({ id: uid('b'), t });
+    keep();
+    const i = $(`[data-badd="${cid}"]`); if (i) i.focus({ preventScroll: true });
+  }
+  function cluDocx() {
+    const rows = S.cats.map(c => [{ fill: M.hex(col(c).bg), paras: [[{ t: c.t, b: true }]] }, { paras: bubs(c).map(b => [{ t: '• ' + b.t }]) }]);
+    const body = M.wP([{ t: `אשכולות חשיבה – ${topicName()}`, b: true, sz: 36 }], { center: true, after: 200 })
+      + M.wTable([[{ fill: 'E3F1F4', paras: [[{ t: 'קטגוריה', b: true }]] }, { fill: 'E3F1F4', paras: [[{ t: 'מילים באשכול', b: true }]] }], ...rows], [3000, 6906]);
+    download(`אשכולות חשיבה – ${topicName()}.docx`, M.docx(body), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  }
   function stepTable() {
     if (rv) return stepReview();
+    const v4 = `<div class="v4" role="tablist" aria-label="תצוגה"><button role="tab" class="chip${S.v4 !== 'clu' ? ' on' : ''}" data-v4="tbl" aria-selected="${S.v4 !== 'clu'}">📋 טבלה</button><button role="tab" class="chip${S.v4 === 'clu' ? ' on' : ''}" data-v4="clu" aria-selected="${S.v4 === 'clu'}">🫧 אשכולות חשיבה</button></div>`;
+    if (S.v4 === 'clu') return `
+    <h1>אשכולות חשיבה</h1>${v4}
+    <p class="muted">לכל קטגוריה אשכול: הקטגוריה במרכז, ומסביב – <b>מילים או ביטויים קצרים במילים שלכם</b> (למשל תכונות, מקומות, הישגים). אחר כך, בכתיבה, הופכים כל אשכול לפסקה.</p>
+    ${cluHTML(false)}
+    <div class="acts row">
+      <button class="btn" id="dlClu">⬇️ הורדה כקובץ Word</button>
+      <button class="btn sec" id="prTable">🖨️ הדפסה</button>
+      <button class="btn sec" id="dlWork">💾 שמירת קובץ עבודה</button>
+    </div>
+    <div class="rnav"><button class="btn sec" data-go="3">→ חזרה לסימון</button><button class="btn" data-go="5">לכתיבת הטקסט ←</button></div>`;
     const unchecked = S.hls.filter(h => !h.ok).length;
     const empty = S.cats.filter(c => !S.hls.some(h => h.cat === c.id));
     return `
-    <h1>טבלת המיפוי</h1>
+    <h1>טבלת המיפוי</h1>${v4}
     <p class="muted">כל מה שסימנתם – מסודר לפי קטגוריות (מימין) ולפי טקסטים. אפשר למחוק פריט בלחיצה על ✕.</p>
     ${empty.length ? `<div class="fb">📌 עוד אין מידע בקטגוריות: <b>${empty.map(c => esc(c.t)).join(', ')}</b>. <button class="lnk" data-go="3">חזרה לסימון</button></div>` : ''}
     ${unchecked ? `<div class="fb">✅ ${unchecked === S.hls.length ? 'עוד לא בדקתם את הסימונים' : `עוד ${unchecked} סימונים לא נבדקו`}: האם כל מידע נמצא בקטגוריה הנכונה? <button class="btn sm" id="rvStart">✅ בודקים את הסימונים</button></div>` : `<div class="fb ok">✅ בדקתם את כל הסימונים.</div>`}
@@ -603,7 +660,7 @@
           <div>${area('p:' + c.id, d.paras[c.id] || '', 6, 'משפט פותח: על מה הפסקה? ואחריו – הפרטים מהטקסטים')}
             <div class="used"><span class="small">השתמשתי במידע מ:</span>${S.srcs.map((s, k) => `<button class="chip${used.includes(s.id) ? ' on' : ''}" data-use="${c.id}|${s.id}" aria-pressed="${used.includes(s.id)}">טקסט ${k + 1}</button>`).join('')}</div>
           </div>
-          <div class="raw"><h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.hls.some(h => h.cat === c.id) ? `<p class="muted small pullhow">👆 לחיצה על משפט מכניסה אותו לפסקה${touch ? '' : ' (או גוררים אותו לתיבה)'}. אחר כך כותבים אותו במילים שלכם.</p>` : ''}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li class="rawi${pulled(c, h) ? ' in' : ''}" role="button" tabindex="0" draggable="true" data-pull="${c.id}|${h.id}" title="לחיצה מכניסה את המשפט לפסקה">${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
+          <div class="raw">${bubs(c).length ? `<h3>🫧 מהאשכול</h3><div class="rawbub">${bubs(c).map(b => `<button class="chip" data-bins="${c.id}|${esc(b.t)}">${esc(b.t)}</button>`).join('')}</div>` : ''}<h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.hls.some(h => h.cat === c.id) ? `<p class="muted small pullhow">👆 לחיצה על משפט מכניסה אותו לפסקה${touch ? '' : ' (או גוררים אותו לתיבה)'}. אחר כך כותבים אותו במילים שלכם.</p>` : ''}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li class="rawi${pulled(c, h) ? ' in' : ''}" role="button" tabindex="0" draggable="true" data-pull="${c.id}|${h.id}" title="לחיצה מכניסה את המשפט לפסקה">${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
         </div>
       </div>`;
     }).join('')}
@@ -868,8 +925,14 @@
       $$('[data-rvto]').forEach(b => b.onclick = () => { const h = cur(); pushUndo(); h.cat = b.dataset.rvto; h.ok = true; rvNext(h.id); show(); });
     }
     if (S.step === 4 && !rv) {
+      $$('[data-v4]').forEach(b => b.onclick = () => { S.v4 = b.dataset.v4; cluMsg = {}; keep(); });
+      $$('[data-badd]').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addBub(i.dataset.badd, i.value); } });
+      $$('[data-bgo]').forEach(b => b.onclick = () => addBub(b.dataset.bgo, $(`[data-badd="${b.dataset.bgo}"]`).value));
+      $$('[data-bdel]').forEach(b => b.onclick = () => { const [cid, id] = b.dataset.bdel.split('|'); S.clu[cid] = bubs(catOf(cid)).filter(x => x.id !== id); cluMsg = {}; keep(); });
+      $$('[data-bidea]').forEach(b => b.onclick = () => { const [cid, hid] = b.dataset.bidea.split('|'), h = S.hls.find(x => x.id === hid), i = $(`[data-badd="${cid}"]`); if (h && i && !i.disabled) { i.value = h.text; i.focus(); i.select(); } });
+      if ($('#dlClu')) $('#dlClu').onclick = cluDocx;
       $$('[data-hdel]').forEach(b => b.onclick = () => { pushUndo(); S.hls = S.hls.filter(h => h.id !== b.dataset.hdel); keep(); });
-      $('#dlTable').onclick = tableDocx;
+      if ($('#dlTable')) $('#dlTable').onclick = tableDocx;
       $('#prTable').onclick = () => print();
     }
     if (S.step === 5) {
@@ -878,6 +941,7 @@
         el.oninput = () => { setD(el.dataset.d, el.value); const m = $(`[data-meta="${el.dataset.d}"]`); if (m) m.innerHTML = metaHTML(el.value); saveSoon(); };
       });
       $$('[data-ins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => insertAt(lastField || $('[data-d="intro"]'), b.dataset.ins); });
+      $$('[data-bins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const i = b.dataset.bins.indexOf('|'), cid = b.dataset.bins.slice(0, i), el = $(`[data-d="p:${cid}"]`); if (!el) return; if (lastField !== el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); lastField = el; } insertAt(el, b.dataset.bins.slice(i + 1) + ' '); }; });
       let dragH = null;
       $$('[data-pull]').forEach(b => {
         const [cid, hid] = b.dataset.pull.split('|');
