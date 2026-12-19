@@ -1,0 +1,300 @@
+/* מהאינטרנט לטקסט מידעי (meida.html): כל המסלול – קטגוריות, שני טקסטים (ויקיפדיה מדומה + הדבקה), סימון במרקרים
+ * (לחיצה על משפט, גרירה / בחירה בטלפון, החלפת צבע, מחיקה, ביטול, מילה קשה), טבלת המיפוי והורדת Word, כתיבה עם זיהוי העתקה
+ * ושני מקורות, בדיקה, הורדת הטקסט, קובץ עבודה (שמירה ופתיחה), שמירה במכשיר, בלי רשת חוץ מוויקיפדיה; מחשב וטלפון.
+ * node tests/suites/meida.test.js [--shots=/path] */
+'use strict';
+/* בלי LANG הדפדפן מחליף שם קובץ בעברית ב-download (רק בסביבת הבדיקה) */
+if (!process.env.LANG) process.env.LANG = 'C.UTF-8';
+const H = require('../lib/harness');
+const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+const SAMPLE = require('../../meida/tests/sample.js');
+const SHOTS = (process.argv.find(a => a.startsWith('--shots=')) || '').slice(8);
+const PASTE = 'הדולפין הוא יונק ימי[3] חכם מאוד. הוא חי בכל האוקיינוסים בעולם ומתקשר בשריקות ובנקישות.\n\nמזון\nהדולפינים אוכלים בעיקר דגים ודיונונים. הם צדים יחד בלהקות גדולות במים פתוחים ועכורים.';
+
+async function fakeWiki(p, log) {
+  await p.route(/^https:\/\/he\.wikipedia\.org\/w\/api\.php/, route => {
+    const u = new URL(route.request().url());
+    log.push(u.searchParams.get('gsrsearch') || u.searchParams.get('titles'));
+    const body = u.searchParams.get('generator') === 'search'
+      ? { query: { pages: [{ title: 'פירושון', index: 0, pageprops: { disambiguation: '' }, extract: 'דף פירושונים' }, { title: SAMPLE.title, index: 1, extract: 'דולפינאים הם משפחה של יונקים ימיים.' }, { title: 'דולפין הנהרות', index: 2, extract: 'משפחה אחרת.' }] } }
+      : { query: { pages: [{ title: SAMPLE.title, extract: SAMPLE.extract, fullurl: 'https://he.wikipedia.org/wiki/x' }] } };
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  });
+}
+/* בחירת טקסט בקורא: המחרוזת needle בתוך היחידה – מחזיר את המחרוזת שנבחרה */
+async function selectText(p, needle) {
+  return p.evaluate(nd => {
+    const units = [...document.querySelectorAll('#reader .unit')], u = units.find(x => x.textContent.includes(nd));
+    const at = u.textContent.indexOf(nd), w = document.createTreeWalker(u, NodeFilter.SHOW_TEXT);
+    let n, pos = 0, sN, sO, eN, eO;
+    while ((n = w.nextNode())) {
+      const L = n.textContent.length;
+      if (sN == null && at < pos + L) { sN = n; sO = at - pos; }
+      if (sN != null && at + nd.length <= pos + L) { eN = n; eO = at + nd.length - pos; break; }
+      pos += L;
+    }
+    const r = document.createRange(); r.setStart(sN, sO); r.setEnd(eN, eO);
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    return String(getSelection());
+  }, needle);
+}
+function checkDocx(file, must) {
+  const py = cp.spawnSync('python3', ['-I', '-c', 'import zipfile,sys,xml.dom.minidom as m;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;[m.parseString(z.read(n)) for n in z.namelist()];print(z.read("word/document.xml").decode())', file], { encoding: 'utf8' });
+  return py.status === 0 && must.every(t => py.stdout.includes(t));
+}
+
+(async () => {
+  const R = H.reporter('מהאינטרנט לטקסט מידעי');
+  const s = await H.serve(), b = await H.browser();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'meida-'));
+
+  for (const dev of [{ name: 'מחשב', w: 1280, h: 900 }, { name: 'טלפון', w: 390, h: 820, m: 1 }]) {
+    const ctx = await H.context(b, { width: dev.w, height: dev.h, mobile: !!dev.m, touch: !!dev.m });
+    const p = await H.page(ctx), log = [], other = [];
+    p.on('request', r => { const u = r.url(); if (!u.startsWith(s.url) && !/he\.wikipedia\.org|fonts\.(googleapis|gstatic)\.com/.test(u)) other.push(u); });
+    await fakeWiki(p, log);
+    await p.goto(s.url + '/meida.html'); await p.waitForSelector('#topic');
+    const T = dev.name + ': ';
+    const hScroll = async where => R.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), T + 'גלילה אופקית – ' + where);
+    const S = () => p.evaluate(() => JSON.parse(JSON.stringify(MEIDAAPP.S)));
+    let st0;
+
+    // 1. נושא וקטגוריות
+    await hScroll('נושא');
+    const def = await p.$$eval('[data-cat]', x => x.map(e => e.value));
+    R.ok(def.join('|') === 'ילדות ומשפחה|מה עשה / עשתה?|קשיים ואתגרים|למה הוא / היא דמות מופת?', T + 'ברירת מחדל – קטגוריות של דמות מופת: ' + def.join('|'));
+    R.ok(await p.isVisible('[data-cadd="תכונות וערכים"]') && !(await p.$('.types')), T + 'רעיונות לקטגוריות, בלי בחירת סוג נושא');
+    await p.fill('#topic', 'הדולפין');
+    const names = ['מראה', 'בית גידול', 'מזון', 'רבייה'];
+    for (let i = 0; i < 4; i++) await p.fill(`[data-cat] >> nth=${i}`, names[i]);
+    const cats0 = await p.$$eval('[data-cat]', x => x.map(e => e.value));
+    R.ok((await S()).cats.map(c => c.t).join('|') === names.join('|'), T + 'שינוי שמות הקטגוריות: ' + cats0.join('|'));
+    await p.click('[data-cadd=""]'); await p.keyboard.type('התנהגות');
+    R.ok((await S()).cats.length === 5, T + 'הוספת קטגוריה משלי');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-1-${dev.name}.png`, fullPage: true });
+    await p.click('.rnav [data-go="2"]');
+
+    // 2. טקסטים
+    await p.fill('#wq', 'דולפין'); await p.click('#wikiForm button[type=submit]');
+    await p.waitForSelector('.ri');
+    const titles = await p.$$eval('.ri b', x => x.map(e => e.textContent));
+    R.ok(titles.length === 2 && !titles.includes('פירושון'), T + 'תוצאות בלי דף פירושונים: ' + titles);
+    await p.click('.ri >> nth=0'); await p.waitForSelector('.srccard');
+    // קישור לאתר אחר → הסבר והעברה להדבקה עם הקישור כמקור
+    await p.click('[data-tab="wiki"]');
+    await p.fill('#wq', 'https://www.example.org/dolphins'); await p.click('#wikiForm button[type=submit]');
+    await p.waitForSelector('#toPaste');
+    R.ok((await p.textContent('#results')).includes('אי אפשר לטעון טקסט אוטומטית'), T + 'קישור לאתר אחר – הסבר');
+    await p.click('#toPaste');
+    R.ok(await p.isVisible('#pText') && await p.inputValue('#pSrc') === 'https://www.example.org/dolphins', T + 'הקישור נרשם כמקור בהדבקה');
+    await p.fill('#pTitle', 'הדולפין – אתר החי'); await p.fill('#pSrc', 'אתר החי'); await p.fill('#pText', PASTE);
+    await p.click('#pGo');
+    await p.waitForFunction(() => document.querySelectorAll('.srccard').length === 2);
+    // הדבקה בכמה פעמים: הקטע הבא נכנס לאותו טקסט
+    R.ok(await p.isVisible('#pText') && await p.inputValue('#pTo') === (await S()).srcs[1].id && await p.inputValue('#pText') === '', T + 'אחרי הוספה – מוכן לקטע נוסף לאותו טקסט');
+    const n0 = (await S()).srcs[1].secs.length;
+    await p.fill('#pHead', 'משחק'); await p.fill('#pText', 'דולפינים אוהבים לשחק עם גלים ועם אצות. לפעמים הם קופצים מעל המים כמה פעמים ברצף.');
+    await p.click('#pGo');
+    await p.waitForFunction(n => MEIDAAPP.S.srcs[1].secs.length === n + 1, n0);
+    st0 = await S();
+    R.ok(st0.srcs.length === 2 && st0.srcs[1].secs[n0].t === 'משחק' && (await p.textContent('#addMsg')).includes('נוסף לטקסט 2'), T + 'קטע נוסף נכנס לאותו טקסט: ' + st0.srcs[1].secs.map(x => x.t).join(' | '));
+    await p.fill('#pText', 'דולפינים אוהבים לשחק עם גלים ועם אצות. לפעמים הם קופצים מעל המים כמה פעמים ברצף.');
+    p.once('dialog', d => d.accept()); await p.click('#pGo');
+    R.ok((await S()).srcs[1].secs.length === n0 + 1, T + 'אותו קטע פעמיים – לא נוסף');
+    await p.click('.srccard >> nth=1 >> summary');
+    p.once('dialog', d => d.accept()); await p.click(`[data-pdel="${st0.srcs[1].id}|${n0}"]`);
+    R.ok((await S()).srcs[1].secs.length === n0, T + 'מחיקת קטע');
+    await hScroll('טקסטים');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-2-${dev.name}.png`, fullPage: true });
+    await p.click('.rnav [data-go="3"]');
+
+    // 3. סימון
+    await p.waitForSelector('#reader');
+    await hScroll('סימון');
+    const toc = await p.$$eval('.toc .chip', x => x.map(e => e.textContent.trim()));
+    R.ok(toc[0] === 'פתיחה' && !toc.some(t => /ראו גם|הערות/.test(t)), T + 'פרקים: ' + toc.join(' | '));
+    R.ok(!/\[\d\]|דרוש מקור/.test(await p.textContent('#reader')), T + 'נשארו הערות שוליים');
+    const catId = async name => (await S()).cats.find(c => c.t === name).id;
+    await p.click('#reader .sn >> nth=0');
+    let st = await S();
+    R.ok(st.hls.length === 1 && st.hls[0].cat === await catId('מראה') && st.hls[0].text.startsWith('דולפינאים'), T + 'לחיצה על משפט מסמנת אותו במרקר הפעיל');
+    R.ok(await p.$$eval('#reader .seg.hl', x => x.length) >= 1, T + 'הסימון נצבע');
+    await p.click(`[data-mk="${await catId('התנהגות')}"]`);
+    await p.click('#reader .seg.hl >> nth=0');
+    R.ok((await S()).hls[0].cat === await catId('התנהגות'), T + 'החלפת צבע של סימון');
+    await p.click('#reader .seg.hl >> nth=0');
+    R.ok((await S()).hls.length === 0, T + 'לחיצה עם אותו מרקר מוחקת');
+    await p.click('#undo');
+    R.ok((await S()).hls.length === 1, T + '"ביטול" מחזיר את הסימון');
+    await p.click(`[data-mk="${await catId('מראה')}"]`);
+    await p.click('.toc .chip:has-text("מראה")');
+    const want = await selectText(p, 'גוף ארוך וחלק');
+    if (dev.m) {
+      await p.waitForSelector('#selBtn:not([hidden])', { timeout: 3000 }).catch(() => {});
+      R.ok(await p.isVisible('#selBtn'), T + 'כפתור "סימון" לא הופיע אחרי בחירה בטלפון');
+      await p.click('#selBtn');
+    } else await p.dispatchEvent('#reader', 'mouseup');
+    await p.waitForTimeout(150);
+    st = await S();
+    R.ok(st.hls.some(h => h.text === want), T + 'סימון קטע שנבחר: ' + JSON.stringify(st.hls.map(h => h.text)));
+    await p.click('[data-mode="word"]');
+    await p.click('.toc .chip:has-text("תזונה")');
+    await selectText(p, 'אקולוקציה');
+    if (dev.m) { await p.waitForSelector('#selBtn:not([hidden])', { timeout: 3000 }).catch(() => {}); await p.click('#selBtn'); } else await p.dispatchEvent('#reader', 'mouseup');
+    await p.waitForTimeout(150);
+    R.ok((await S()).words.some(w => w.w === 'אקולוקציה'), T + 'מילה קשה נוספה');
+    await p.fill('[data-wm="0"]', 'מציאת דברים בעזרת הד');
+    await p.click(`[data-mk="${await catId('מזון')}"]`);
+    await p.click('#reader .sn >> nth=0');
+    await p.click('.stab >> nth=1');
+    const rt2 = await p.textContent('#reader');
+    R.ok(rt2.includes('יונק ימי חכם') && !rt2.includes('[3]'), T + 'טקסט 2 נקי');
+    await p.click(`[data-mk="${await catId('בית גידול')}"]`);
+    await p.click('#reader .sn >> nth=1');
+    await p.click('.toc .chip:has-text("מזון")');
+    await p.click(`[data-mk="${await catId('מזון')}"]`);
+    await p.click('#reader .sn >> nth=0');
+    st = await S();
+    R.ok(st.hls.length === 5 && new Set(st.hls.map(h => h.src)).size === 2, T + '5 סימונים משני טקסטים: ' + st.hls.length);
+    R.ok(await p.$$eval('table.mini tr', x => x.length) === 6, T + 'טבלה קטנה בצד: שורה לכל קטגוריה');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-3-${dev.name}.png`, fullPage: !dev.m });
+    await p.click('.rside [data-go="4"]');
+
+    // 4. טבלת המיפוי
+    await p.waitForSelector('table.map');
+    await hScroll('טבלה');
+    const head = await p.$$eval('#app table.map thead th', x => x.map(e => e.textContent));
+    R.ok(head.length === 3 && head[0] === 'קטגוריה' && head[1].startsWith('טקסט 1') && head[2].startsWith('טקסט 2'), T + 'כותרות הטבלה: ' + head.join(' | '));
+    const rows = await p.$$eval('#app table.map tbody tr', x => x.map(r => [...r.children].map(c => c.textContent.trim())));
+    const rowOf = n => rows.find(r => r[0] === n) || ['', '', ''];
+    R.ok(rows.length === 5 && rows[0][0] === 'מראה', T + 'שורה לכל קטגוריה');
+    R.ok(rowOf('מזון')[1].includes('הדולפינים ניזונים') && rowOf('מזון')[2].includes('הדולפינים אוכלים'), T + 'מזון – מידע משני הטקסטים בעמודות הנכונות');
+    R.ok(rowOf('בית גידול')[2].includes('הוא חי בכל האוקיינוסים') && rowOf('בית גידול')[1] === '—', T + 'בית גידול – רק בטקסט 2');
+    R.ok(rowOf('מראה')[1].includes('גוף ארוך וחלק') && rowOf('התנהגות')[1].includes('דולפינאים'), T + 'מראה והתנהגות בטקסט 1');
+    R.ok(await p.$eval('#app table.map tbody tr', r => { const th = r.children[0].getBoundingClientRect(); return [...r.children].slice(1).every(td => td.getBoundingClientRect().right <= th.left + 1); }), T + 'הקטגוריות בצד ימין');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#dlTable')]);
+    const f1 = path.join(tmp, (dev.m ? 'm' : 'd') + '-table.docx'); await dl.saveAs(f1);
+    R.ok(/\.docx$/.test(dl.suggestedFilename()) && checkDocx(f1, ['טבלת מיפוי – הדולפין', 'w:bidiVisual', 'הדולפינים ניזונים', 'w:orient="landscape"', 'FFE066']), T + 'קובץ Word של הטבלה: ' + dl.suggestedFilename());
+    await p.emulateMedia({ media: 'print' });
+    const pv = await p.evaluate(() => ({ app: getComputedStyle(document.querySelector('#app')).display, pa: getComputedStyle(document.querySelector('#printArea')).display, t: document.querySelectorAll('#printArea table.map tbody tr').length }));
+    R.ok(pv.app === 'none' && pv.pa === 'block' && pv.t === 5, T + 'הדפסת הטבלה: ' + JSON.stringify(pv));
+    if (!dev.m) { const pdf = path.join(tmp, 'table.pdf'); await p.pdf({ path: pdf, preferCSSPageSize: true }); R.ok(fs.statSync(pdf).size > 3000, T + 'PDF של הטבלה'); }
+    await p.emulateMedia({ media: 'screen' });
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4-${dev.name}.png`, fullPage: true });
+    await p.click('.rnav [data-go="5"]');
+
+    // 5. כתיבה
+    await p.waitForSelector('#dTitle');
+    await hScroll('כתיבה');
+    st = await S();
+    const id = n => st.cats.find(c => c.t === n).id;
+    await p.fill('#dTitle', 'הדולפין – החבר החכם של הים');
+    await p.click('[data-start="intro|האם שמעתם על "]');
+    await p.keyboard.type('הדולפין? זה אחד מבעלי החיים החכמים בעולם, ובואו נכיר אותו.');
+    await p.fill(`[data-d="p:${id('מראה')}"]`, 'לדולפין יש גוף חלק שעוזר לו לשחות מהר.');
+    await p.click(`[data-d="p:${id('מראה')}"]`); await p.keyboard.press('End');
+    await p.click('[data-ins="בנוסף,"]'); await p.keyboard.type(' הוא נושם אוויר דרך נחיר על הראש.');
+    R.ok((await p.inputValue(`[data-d="p:${id('מראה')}"]`)).includes('מהר. בנוסף, הוא נושם'), T + 'מילת קישור נכנסה למקום הכתיבה');
+    await p.fill(`[data-d="p:${id('מזון')}"]`, 'הדולפינים ניזונים בעיקר מדגים ומדיונונים והם צדים בלהקות. לכן הם עובדים יחד.');
+    R.ok((await p.textContent(`[data-meta="p:${id('מזון')}"]`)).includes('זהות לטקסט המקורי'), T + 'זיהוי העתקה בפסקה');
+    await p.click(`[data-use="${id('מראה')}|${st.srcs[0].id}"]`);
+    await p.click(`[data-use="${id('מזון')}|${st.srcs[1].id}"]`);
+    await p.fill('[data-d="sum"]', 'לסיכום, הדולפין הוא יונק חכם וחברותי שחשוב לשמור עליו ועל הים.');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-5-${dev.name}.png`, fullPage: true });
+    await p.click('.rnav [data-go="6"]');
+
+    // 6. בדיקה
+    await p.waitForSelector('.chk');
+    await hScroll('בדיקה');
+    let fails = await p.$$eval('.chk:not(.man) li.no', x => x.map(e => e.textContent));
+    R.ok(fails.length === 1 && fails[0].includes('במילים שלי'), T + 'רק ההעתקה נכשלת: ' + fails.join(' | '));
+    await p.click('.chk li.no [data-fix]'); await p.waitForSelector('#dTitle');
+    await p.fill(`[data-d="p:${id('מזון')}"]`, 'הדולפינים אוכלים דגים ודיונונים. הם מוצאים אותם בעזרת הד, גם במים עכורים.');
+    await p.click(`[data-use="${id('מראה')}|${st.srcs[0].id}"]`);
+    await p.click('.rnav [data-go="6"]'); await p.waitForSelector('.chk');
+    fails = await p.$$eval('.chk:not(.man) li.no', x => x.map(e => e.textContent));
+    R.ok(fails.length === 1 && fails[0].includes('משני טקסטים'), T + 'בלי שני מקורות – הבדיקה מזהה: ' + fails.join(' | '));
+    await p.click('.chk li.no [data-fix]'); await p.waitForSelector('#dTitle');
+    await p.click(`[data-use="${id('מראה')}|${st.srcs[0].id}"]`);
+    await p.click('.rnav [data-go="6"]'); await p.waitForSelector('.chk');
+    R.ok(await p.$$eval('.chk:not(.man) li.no', x => x.length) === 0, T + 'אחרי התיקון כל הבדיקות עוברות');
+    const fin = await p.textContent('.preview');
+    R.ok(fin.includes('החבר החכם') && fin.includes('מילון מונחים') && fin.includes('ויקיפדיה, הערך "דולפינאים"') && fin.includes('אתר החי'), T + 'תצוגה: כותרת, מילון, שני מקורות');
+    const heads = await p.$$eval('.preview h2', x => x.map(e => e.textContent));
+    R.ok(heads.join('|') === 'מראה|מזון|סיכום', T + 'כותרות משנה: ' + heads.join('|'));
+    const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('#dlFinal')]);
+    const f2 = path.join(tmp, (dev.m ? 'm' : 'd') + '-final.docx'); await dl2.saveAs(f2);
+    R.ok(checkDocx(f2, ['הדולפין – החבר החכם של הים', 'מילון מונחים', 'אקולוקציה', 'מקורות:']), T + 'קובץ Word של הטקסט');
+    await p.emulateMedia({ media: 'print' });
+    R.ok(await p.evaluate(() => getComputedStyle(document.querySelector('#printArea')).display === 'block' && !!document.querySelector('#printArea .final .pname')), T + 'הדפסת הטקסט');
+    await p.emulateMedia({ media: 'screen' });
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-6-${dev.name}.png`, fullPage: true });
+
+    await p.reload(); await p.waitForSelector('.chk');
+    R.ok((await p.textContent('.preview')).includes('החבר החכם'), T + 'העבודה נשמרה אחרי רענון');
+    const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#dlWork')]);
+    const f3 = path.join(tmp, (dev.m ? 'm' : 'd') + '-work.json'); await dl3.saveAs(f3);
+    await p.click('.st[data-go="1"]'); await p.waitForSelector('#newWork');
+    p.once('dialog', d => d.accept()); await p.click('#newWork');
+    R.ok((await S()).srcs.length === 0, T + 'עבודה חדשה מתחילה מאפס');
+    await p.setInputFiles('#openWork', f3); await p.waitForSelector('.chk');
+    R.ok((await S()).hls.length === 5 && (await p.textContent('.preview')).includes('החבר החכם'), T + 'פתיחת קובץ עבודה מחזירה הכול');
+
+    R.ok(log.length >= 2, T + 'פניות לוויקיפדיה: ' + log.length);
+    R.ok(other.length === 0, T + 'בקשות רשת אחרות: ' + other.join(' '));
+    R.ok(ctx.sent.length === 0, T + 'נשלח מידע החוצה: ' + ctx.sent.map(x => x.url).join(' '));
+    R.ok(p.errors.length === 0, T + 'שגיאות: ' + p.errors.join(' | '));
+    await ctx.close();
+  }
+
+  { const ctx = await H.context(b); const p = await H.page(ctx);
+    await p.goto(s.url + '/meida.html'); await p.click('.rnav [data-go="2"]');
+    await p.fill('#wq', 'דולפין'); await p.click('#wikiForm button[type=submit]');
+    await p.waitForSelector('.fb.bad');
+    R.ok((await p.textContent('.fb.bad')).includes('לא הצלחנו להתחבר'), 'בלי רשת – הודעה ברורה');
+    await p.click('.fb.bad [data-tab="paste"]');
+    R.ok(await p.isVisible('#pText'), 'הקישור בהודעה עובר להדבקה');
+    R.ok(p.errors.length === 0, 'בלי רשת – שגיאות: ' + p.errors.join(' | '));
+    await ctx.close(); }
+
+  // קישור לערך בוויקיפדיה (עם פרק), קובץ Word, ושלושה טקסטים – אז רק קטעים נוספים
+  { const ctx = await H.context(b); const p = await H.page(ctx), log = [];
+    await fakeWiki(p, log);
+    await p.goto(s.url + '/meida.html'); await p.click('.rnav [data-go="2"]');
+    await p.fill('#wq', 'https://he.wikipedia.org/wiki/%D7%93%D7%95%D7%9C%D7%A4%D7%99%D7%A0%D7%90%D7%99%D7%9D#%D7%9E%D7%A8%D7%90%D7%94'); await p.click('#wikiForm button[type=submit]');
+    await p.waitForSelector('.srccard');
+    let st = await p.evaluate(() => MEIDAAPP.S);
+    R.ok(log.includes('דולפינאים') && st.srcs[0].kind === 'wiki' && st.srcs[0].secs[st.srcs[0].sec].t === 'מראה', 'קישור לערך עם # – נטען ונפתח בפרק: ' + log.join(','));
+    await p.fill('#wq', 'he.m.wikipedia.org/wiki/דולפינאים'); await p.click('#wikiForm button[type=submit]');
+    await p.waitForSelector('#results .fb');
+    R.ok((await p.textContent('#results')).includes('כבר נמצא'), 'אותו ערך פעמיים – הודעה');
+    await p.fill('#wq', 'https://en.wikipedia.org/wiki/Dolphin'); await p.click('#wikiForm button[type=submit]');
+    R.ok((await p.textContent('#results')).includes('בשפה אחרת'), 'ויקיפדיה באנגלית – הודעה');
+    // קובץ Word
+    const M = require('../../meida/core.js') || globalThis.MEIDA, MM = globalThis.MEIDA;
+    const dx = Buffer.from(MM.docx(MM.wP([{ t: 'ילדות' }]) + MM.wP([{ t: 'היא נולדה בכפר קטן ליד הים, ובילדותה אהבה מאוד לקרוא ספרים ולטפס על עצים. ' }, { t: 'בגיל עשר כתבה את השיר הראשון שלה.' }])));
+    await p.click('[data-tab="file"]');
+    await p.setInputFiles('#pFile', { name: 'ילדות.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: dx });
+    await p.waitForSelector('#srcPaste:not([hidden])');
+    const tx = await p.inputValue('#pText');
+    R.ok(tx.includes('נולדה בכפר קטן') && tx.includes('השיר הראשון') && await p.inputValue('#pTitle') === 'ילדות', 'קובץ Word נקרא לתיבת ההדבקה: ' + tx.slice(0, 40));
+    await p.click('#pGo'); await p.waitForFunction(() => MEIDAAPP.S.srcs.length === 2);
+    st = await p.evaluate(() => MEIDAAPP.S);
+    R.ok(st.srcs[1].secs[0].t === 'ילדות', 'כותרת מהקובץ = שם הקטע');
+    await p.setInputFiles('#pFile', { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
+    R.ok((await p.textContent('#addMsg')).includes('PDF'), 'PDF – הסבר');
+    // טקסט שלישי – ואז אפשר רק להוסיף קטעים
+    await p.click('[data-tab="paste"]'); await p.selectOption('#pTo', '');
+    await p.fill('#pText', PASTE); await p.click('#pGo');
+    await p.waitForFunction(() => MEIDAAPP.S.srcs.length === 3);
+    R.ok(!(await p.$('[data-tab="wiki"]')) && await p.isVisible('#pText') && (await p.$$eval('#pTo option', o => o.map(x => x.value))).every(v => v), 'שלושה טקסטים – רק קטעים נוספים');
+    // מהסימון: "הוספת קטע לטקסט הזה"
+    await p.click('.rnav [data-go="3"]'); await p.click('.stab >> nth=1');
+    await p.click('[data-addmore]');
+    R.ok(await p.isVisible('#pText') && await p.inputValue('#pTo') === st.srcs[1].id, 'מהסימון – הוספת קטע לאותו טקסט');
+    R.ok(p.errors.length === 0, 'קישור / קובץ – שגיאות: ' + p.errors.join(' | '));
+    await ctx.close(); }
+
+  await b.close(); s.close();
+  const r = R.done(); process.exit(r.fails ? 1 : 0);
+})();

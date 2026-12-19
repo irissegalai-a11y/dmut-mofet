@@ -1,0 +1,14 @@
+{
+  "name": "dmut-mofet",
+  "version": "0.4.0",
+  "private": true,
+  "description": "דמות מופת – מהאינטרנט לטקסט מידעי. כלי כתיבה לכיתה ו'.",
+  "scripts": {
+    "test": "node meida/tests/qa-core.js && LANG=C.UTF-8 node tests/suites/meida.test.js",
+    "test:core": "node meida/tests/qa-core.js",
+    "test:browser": "LANG=C.UTF-8 node tests/suites/meida.test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
