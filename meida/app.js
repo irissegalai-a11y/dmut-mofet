@@ -82,7 +82,18 @@
   }
   const topicName = () => S.topic.trim() || (S.srcs[0] && S.srcs[0].title) || 'הנושא שלי';
   const driveTip = '<p class="muted small">☁️ שמירה בדרייב: מורידים את הקובץ, ואז בדרייב לוחצים <b>➕ חדש</b> ← <b>העלאת קובץ</b>.</p>';
-  function saveWork() { download(`עבודה – ${topicName()}.json`, JSON.stringify(S), 'application/json'); }
+  /* אחרי שמירת קובץ עבודה – הסבר מה עושים איתו (ילדים פותחים אותו בלחיצה כפולה ומתבלבלים) */
+  function saveWork() {
+    download(`עבודה – ${topicName()}.json`, JSON.stringify(S), 'application/json');
+    let m = document.getElementById('savedMsg');
+    if (!m) { m = document.createElement('div'); m.id = 'savedMsg'; m.setAttribute('role', 'status'); document.body.appendChild(m); }
+    m.innerHTML = `<button class="x" aria-label="סגירה">✕</button><b>💾 קובץ העבודה נשמר בתיקיית ההורדות.</b>
+      <ul><li><b>לא פותחים אותו בלחיצה כפולה</b> – הוא נפתח רק בתוך האתר.</li>
+      <li>כדי להמשיך: באתר, בשלב 1 ← <b>📂 פתיחת קובץ עבודה</b> ← בוחרים את הקובץ.</li>
+      <li>☁️ אפשר לשמור אותו בדרייב: <b>➕ חדש ← העלאת קובץ</b>. כדי להמשיך – מורידים אותו מהדרייב ופותחים כאן.</li></ul>`;
+    m.hidden = false;
+    m.querySelector('.x').onclick = () => { m.hidden = true; };
+  }
 
   /* ---------- שלב 1: נושא וקטגוריות ---------- */
   /* עריכת קטגוריות – אותו עורך בשלב 1 ובמסך הסימון */

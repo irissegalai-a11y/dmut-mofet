@@ -400,6 +400,8 @@ function checkDocx(file, must) {
     { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#saveTop')]);
       const f = path.join(tmp, 'one-work.json'); await dl.saveAs(f);
       R.ok(JSON.parse(fs.readFileSync(f, 'utf8')).srcs.length === 1, 'שמירה לקובץ מראש המסך'); }
+    R.ok(await p.isVisible('#savedMsg') && (await p.textContent('#savedMsg')).includes('פתיחת קובץ עבודה'), 'אחרי שמירה – הסבר איך ממשיכים');
+    await p.click('#savedMsg .x'); R.ok(!(await p.isVisible('#savedMsg')), 'ההסבר נסגר');
     R.ok(!(await p.$('[data-tab="wiki"]')) && !(await p.$('#pTo option[value=""]')),'טקסט אחד: אי אפשר להוסיף טקסט שני');
     await p.click('.rnav [data-go="3"]'); await p.waitForSelector('#reader');
     R.ok(!(await p.$('.stab.add')), 'טקסט אחד: אין "+ טקסט" בסימון');
