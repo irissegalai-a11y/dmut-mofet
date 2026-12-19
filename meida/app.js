@@ -151,6 +151,12 @@
         <button class="x" data-srm="${s.id}" aria-label="הסרת הטקסט">🗑️</button>
       </div>
     </div>`).join('') || '<p class="muted">עוד לא הוספתם טקסט.</p>'}</div>
+    ${S.srcs.length ? `<div class="card manual">
+      <h2>🖨️ עובדים על דף? הטקסטים נקיים להדפסה</h2>
+      <p class="muted small">כל הטקסטים שהוספתם – בלי פרסומות, קישורים והערות שוליים, בכתב גדול ומרווח ועם שוליים רחבים לסימון במרקר ולהערות. בסוף – טבלת מיפוי ריקה למילוי ביד.</p>
+      <label class="tg"><input type="checkbox" id="mTable" ${S.opts.mTable === false ? '' : 'checked'}> להוסיף טבלת מיפוי ריקה</label>
+      <div class="acts row"><button class="btn" id="prSrcs">🖨️ הדפסת הטקסטים</button><button class="btn sec" id="dlSrcs">⬇️ הורדה כקובץ Word</button></div>
+    </div>` : ''}
     ${canAdd ? `<div class="card" id="addCard">
       <h2>➕ ${full ? 'הוספת קטע לטקסט שכבר יש' : `הוספת טקסט ${S.srcs.length + 1}`}</h2>
       <div id="addMsg" aria-live="polite">${addMsg}</div>
@@ -182,12 +188,6 @@
         <label class="btn file">📄 בחירת קובץ<input type="file" id="pFile" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
       </div>
     </div>` : `<p class="fb">${S.one ? 'יש כבר טקסט. כדי להחליף אותו – מסירים אותו (🗑️) ומוסיפים אחר.' : `יש כבר ${M.MAX_SRC} טקסטים. כדי להחליף טקסט – מסירים אחד (🗑️) ומוסיפים אחר.`}</p>`}
-    ${S.srcs.length ? `<div class="card manual">
-      <h2>🖨️ עובדים על דף? הטקסטים נקיים להדפסה</h2>
-      <p class="muted small">כל הטקסטים שהוספתם – בלי פרסומות, קישורים והערות שוליים, בכתב גדול ומרווח ועם שוליים רחבים לסימון במרקר ולהערות. בסוף – טבלת מיפוי ריקה למילוי ביד.</p>
-      <label class="tg"><input type="checkbox" id="mTable" ${S.opts.mTable === false ? '' : 'checked'}> להוסיף טבלת מיפוי ריקה</label>
-      <div class="acts row"><button class="btn" id="prSrcs">🖨️ הדפסת הטקסטים</button><button class="btn sec" id="dlSrcs">⬇️ הורדה כקובץ Word</button></div>
-    </div>` : ''}
     <div class="rnav"><button class="btn sec" data-go="1">→ נושא וקטגוריות</button><button class="btn" data-go="3" ${S.srcs.length ? '' : 'disabled'}>לסימון בטקסטים ←</button></div>`;
   }
   /* הדפסה ידנית: הטקסטים נקיים + טבלת מיפוי ריקה */
