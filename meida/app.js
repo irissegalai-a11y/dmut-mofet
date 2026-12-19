@@ -335,6 +335,7 @@
           <label class="tg"><input type="checkbox" id="vPar" ${S.view.nopar ? 'checked' : ''}> בלי סוגריים</label>
           ${'speechSynthesis' in window ? '<button class="tb" id="say">🔊 הקראה</button>' : ''}
         </div>
+        <div class="fb bad small" id="sayMsg" role="status" hidden></div>
         ${src.secs.length > 1 ? `<nav class="toc" aria-label="פרקים">${src.secs.map((s, i) => `<button class="chip${i === si ? ' on' : ''}" data-sec="${i}">${esc(s.t)}${mine.some(h => h.sec === i) ? ' <span class="dot" aria-label="יש סימונים">●</span>' : ''}</button>`).join('')}</nav>` : ''}
         <article class="reader fs${S.view.fs}${S.view.sent ? ' sent' : ''}${S.view.nopar ? ' nopar' : ''} m-${S.mode}" id="reader">
           <h2>${esc(sec.t)} <span class="muted small">· ${w} מילים · כ-${Math.max(1, Math.round(w / 90))} דק' קריאה</span></h2>
@@ -414,18 +415,38 @@
 
   let speaking = false;
   function stopSpeak() { if (speaking && window.speechSynthesis) speechSynthesis.cancel(); speaking = false; const b = $('#say'); if (b) b.textContent = '🔊 הקראה'; }
-  function speak() {
+  /* קולות נטענים אצל חלק מהדפדפנים רק אחרי רגע – מחכים עד שנייה וחצי */
+  function heVoices() {
+    const pick = () => speechSynthesis.getVoices().filter(v => /^(he|iw)\b/i.test(v.lang));
+    return new Promise(res => {
+      if (speechSynthesis.getVoices().length) return res(pick());
+      const t = setTimeout(() => res(pick()), 1500);
+      speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); res(pick()); }, { once: true });
+    });
+  }
+  const NO_VOICE = `<b>🔇 במחשב הזה אין קול שמקריא בעברית</b>, ולכן ההקראה לא עובדת.<br>
+    מה אפשר לעשות: לפתוח את הכלי בדפדפן <b>Microsoft Edge</b> (יש בו קולות בעברית), או להוסיף קול עברי למחשב:
+    ב-Windows – הגדרות ← זמן ושפה ← דיבור ← "הוספת קולות" ← עברית. בטלפון אנדרואיד – הגדרות ← "המרת טקסט לדיבור" ← עברית.`;
+  function sayMsg(html) { const m = $('#sayMsg'); if (m) { m.innerHTML = html; m.hidden = !html; } }
+  async function speak() {
     if (speaking) { stopSpeak(); return; }
+    const vs = await heVoices();
+    if (!vs.length) { sayMsg(NO_VOICE); return; }
+    sayMsg('');
+    /* עדיפות לקול "טבעי" / מקוון כשיש */
+    const voice = vs.find(v => /natural|online|google/i.test(v.name)) || vs[0];
     const src = srcOf(S.cur);
     let txt = M.units(src.secs[src.sec || 0]).map(u => u.text).join(' ');
     if (S.view.nopar) txt = M.parenParts(txt).filter(x => !x.par).map(x => x.t).join('');
-    const parts = M.sentences(txt), voice = speechSynthesis.getVoices().find(v => /^he|^iw/i.test(v.lang));
+    const parts = M.sentences(txt);
+    speechSynthesis.cancel();
     speaking = true; $('#say').textContent = '⏹ עצירת הקראה';
     let i = 0;
     const next = () => {
       if (!speaking || i >= parts.length) { stopSpeak(); return; }
       const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = 'he-IL'; if (voice) u.voice = voice; u.rate = .95; u.onend = next; u.onerror = stopSpeak;
+      u.lang = voice.lang || 'he-IL'; u.voice = voice; u.rate = .95; u.onend = next;
+      u.onerror = e => { const err = e && e.error; stopSpeak(); if (err && err !== 'interrupted' && err !== 'canceled') sayMsg(err === 'not-allowed' ? '🔇 הדפדפן לא מרשה להקריא כאן. נסו לפתוח את הכלי בחלון רגיל של הדפדפן.' : NO_VOICE); };
       speechSynthesis.speak(u);
     };
     next();

@@ -158,6 +158,13 @@ function checkDocx(file, must) {
     st = await S();
     R.ok(st.hls.length === 5 && new Set(st.hls.map(h => h.src)).size === 2, T + '5 סימונים משני טקסטים: ' + st.hls.length);
     R.ok(await p.$$eval('table.mini tr', x => x.length) === 6, T + 'טבלה קטנה בצד: שורה לכל קטגוריה');
+    // הקראה בלי קול עברי – הודעה ברורה (בדפדפן הבדיקה אין קולות)
+    if (await p.$('#say')) {
+      await p.evaluate(() => { speechSynthesis.getVoices = () => []; });
+      await p.click('#say');
+      await p.waitForSelector('#sayMsg:not([hidden])', { timeout: 4000 }).catch(() => {});
+      R.ok((await p.textContent('#sayMsg')).includes('אין קול שמקריא בעברית'), T + 'הקראה בלי קול עברי – הודעה');
+    }
     // עריכת קטגוריות במסך הסימון: שינוי שם, הוספה, מחיקה
     await p.click('#catEdit');
     await p.waitForSelector('.catpanel');
