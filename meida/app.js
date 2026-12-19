@@ -696,31 +696,53 @@
   const srcPlain = s => s.kind === 'wiki' ? `ויקיפדיה, הערך "${s.title}"` : `${s.title}${s.url ? ' – ' + s.url : ''}`;
 
   /* הנחיה: איך משלבים מידע משני טקסטים (דוגמה עם דמות מומצאת) */
-  const MERGE_HOW = `<details class="card merge" open><summary>🧩 איך משלבים מידע משני טקסטים בפסקה אחת?</summary>
+  const MERGE_HOW = `<details class="card merge" open><summary>🧩 איך מחברים שני טקסטים לפסקה אחת? 3 צעדים</summary>
     <ol class="msteps">
-      <li><b>קוראים הכול.</b> בצד של כל פסקה מופיע מה שסימנתם בקטגוריה – מכל הטקסטים.</li>
-      <li><b>מה חוזר?</b> מידע שמופיע בשני הטקסטים – כותבים <b>פעם אחת בלבד</b>.</li>
-      <li><b>מה חדש?</b> מידע שמופיע רק בטקסט אחד – מוסיפים אותו, כדי שהפסקה תהיה עשירה יותר.</li>
-      <li><b>יש סתירה?</b> (שנה או מספר שונים) – בודקים שוב בטקסטים, או כותבים: "לפי מקור אחד… ולפי מקור אחר…".</li>
-      <li><b>מסדרים.</b> מתחילים במשפט פותח שאומר על מה הפסקה, ואחריו הפרטים בסדר הגיוני: לפי הזמן, או מהחשוב לפחות חשוב.</li>
-      <li><b>מחברים.</b> מילות קישור מחברות בין המידע מהטקסטים: <i>בנוסף, כמו כן, לעומת זאת, לכן</i>.</li>
-      <li><b>במילים שלי.</b> לא מעתיקים משפטים – כותבים מחדש בדרך שלכם.</li>
+      <li>🔁 <b>מה דומה?</b> מידע שמופיע בשני הטקסטים – כותבים <b>פעם אחת</b>.</li>
+      <li>➕ <b>מה חדש?</b> מה שמופיע רק בטקסט השני – מוסיפים, ומתחילים ב"<b>בנוסף,</b>" או "<b>כמו כן,</b>".</li>
+      <li>✍️ <b>במילים שלי.</b> לא מעתיקים – כותבים מחדש.</li>
     </ol>
     <div class="mex"><p class="muted small">דוגמה (דמות מומצאת):</p>
       <div class="mexg">
-        <div><b>טקסט 1:</b> מרים אור נולדה בשנת 1920 בחיפה. היא הייתה הבת הצעירה במשפחה.</div>
-        <div><b>טקסט 2:</b> מרים נולדה בחיפה. אביה היה מורה, ובבית היו הרבה ספרים.</div>
+        <div><b>טקסט 1:</b> מרים אור נולדה בשנת 1920 בחיפה.</div>
+        <div><b>טקסט 2:</b> מרים נולדה בחיפה. אביה היה מורה.</div>
       </div>
-      <p>✍️ <b>הפסקה המשולבת:</b> מרים אור נולדה בשנת 1920 בחיפה, והייתה הצעירה מבין ילדי המשפחה. <u>בנוסף</u>, אביה עבד כמורה, ולכן גדלה בבית מלא ספרים.</p>
-      <p class="muted small">"נולדה בחיפה" חוזר בשני הטקסטים – נכתב פעם אחת. השנה והבת הצעירה – מטקסט 1. האבא המורה והספרים – מטקסט 2.</p>
+      <p>✍️ מרים אור נולדה בשנת 1920 בחיפה. <u>בנוסף</u>, אביה עבד כמורה.</p>
+      <p class="muted small">"נולדה בחיפה" מופיע בשניהם – נכתב פעם אחת. "אביה היה מורה" חדש – נוסף עם "בנוסף".</p>
     </div>
+    <p class="small">💡 קשה? פתחו בכל פסקה את <b>"🧩 כתיבה בעזרת תבנית"</b> – היא מובילה אתכם צעד אחרי צעד.</p>
   </details>`;
   /* רמז קטן ליד כל פסקה: מאילו טקסטים יש מידע בקטגוריה */
   function mergeTip(c) {
     const has = S.srcs.map((s, k) => cell(c.id, s.id).length ? k + 1 : 0).filter(Boolean);
-    if (has.length >= 2) return `<p class="mtip">🧩 יש כאן מידע מ${has.map(k => 'טקסט ' + k).join(' ומ')}. מה חוזר? (פעם אחת) · מה חדש? (מוסיפים)</p>`;
+    if (has.length >= 2) return `<p class="mtip">🧩 יש כאן מידע מ${has.map(k => 'טקסט ' + k).join(' ומ')}. מה דומה? (כותבים פעם אחת) · מה חדש? (מוסיפים)</p>`;
     if (has.length === 1 && S.srcs.length > 1) return `<p class="mtip">💡 יש כאן מידע רק מטקסט ${has[0]}. אולי יש עוד מידע על זה בטקסט אחר? <button class="lnk" data-go="3">חזרה לסימון</button></p>`;
     return '';
+  }
+  /* תבנית כתיבה לפסקה: משפט פותח · מה למדתי מטקסט א' · "בנוסף," מה טקסט ב' מוסיף · משפט סיום */
+  const tfOf = c => { const t = S.draft.tf || (S.draft.tf = {}); return t[c.id] || (t[c.id] = {}); };
+  function tfHTML(c) {
+    const t = tfOf(c), withInfo = S.srcs.map((s, k) => ({ s, k, hs: cell(c.id, s.id) })).filter(x => x.hs.length);
+    const box = (key, label, ph, items) => `<div class="tfrow"><label class="small" for="tf-${c.id}-${key}"><b>${label}</b></label>
+      <input class="inp" id="tf-${c.id}-${key}" data-tf="${c.id}|${key}" value="${esc(t[key] || '')}" placeholder="${esc(ph)}">
+      ${items && items.length ? `<div class="tfitems">${items.map(h => `<span>${esc(h.text)}</span>`).join('')}</div>` : ''}</div>`;
+    const steps = [box('open', '1. משפט פותח – על מה הפסקה?', `למשל: ${headOf(c).replace(/\?$/, '')} של ${topicName()}…`)];
+    withInfo.forEach((x, i) => steps.push(box('s' + x.s.id, i === 0 ? `${steps.length + 1}. מה למדתי מטקסט ${x.k + 1}? (במילים שלי)` : `${steps.length + 1}. מה טקסט ${x.k + 1} מוסיף? (רק מה שחדש)`, i === 0 ? 'כתבו את המידע החשוב במילים שלכם' : 'בנוסף, …', x.hs)));
+    if (withInfo.length < 2 && S.srcs.length > 1) steps.push(`<p class="mtip">💡 בקטגוריה הזו יש מידע רק מטקסט אחד. אפשר לחזור לסימון ולחפש עוד בטקסט האחר.</p>`);
+    steps.push(box('end', `${steps.filter(x => x.startsWith('<div')).length + 1}. משפט סיום (לא חובה)`, 'למשל: כך / לכן / בזכות זה…'));
+    return `<details class="tf"${S.draft.tfOpen && S.draft.tfOpen[c.id] ? ' open' : ''} data-tfd="${c.id}"><summary>🧩 כתיבה בעזרת תבנית</summary>${steps.join('')}
+      <button class="btn sm" data-tfgo="${c.id}">⬇️ מחברים לפסקה</button></details>`;
+  }
+  function tfBuild(cid) {
+    const c = catOf(cid), t = tfOf(c), el = $(`[data-d="p:${cid}"]`);
+    const fin = x => { x = String(x || '').trim(); return !x || /^בנוסף,?$/.test(x) ? '' : /[.!?]$/.test(x) ? x : x + '.'; };
+    const parts = ['open', ...S.srcs.map(s => 's' + s.id), 'end'].map(k => fin(t[k])).filter(Boolean);
+    if (!parts.length || !el) return;
+    const txt = parts.join(' ');
+    el.value = el.value.trim() ? el.value.trim() + ' ' + txt : txt;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    S.srcs.forEach(s => { if (fin(t['s' + s.id])) markUsed(cid, s.id); });
+    el.focus({ preventScroll: true }); lastField = el;
   }
   function stepWrite() {
     const d = S.draft;
@@ -746,7 +768,7 @@
           <span class="ord">${i > 0 ? `<button class="tb sm" data-up="${c.id}" aria-label="להזיז למעלה">▲</button>` : ''}${i < S.cats.length - 1 ? `<button class="tb sm" data-dn="${c.id}" aria-label="להזיז למטה">▼</button>` : ''}</span></div>
         <input class="inp wr sub" id="h${c.id}" data-d="h:${c.id}" value="${esc(headOf(c))}">
         <div class="pgrid">
-          <div>${area('p:' + c.id, d.paras[c.id] || '', 6, 'משפט פותח: על מה הפסקה? ואחריו – הפרטים מהטקסטים')}
+          <div>${tfHTML(c)}${area('p:' + c.id, d.paras[c.id] || '', 6, 'משפט פותח: על מה הפסקה? ואחריו – הפרטים מהטקסטים')}
             <div class="used"><span class="small">השתמשתי במידע מ:</span>${S.srcs.map((s, k) => `<button class="chip${used.includes(s.id) ? ' on' : ''}" data-use="${c.id}|${s.id}" aria-pressed="${used.includes(s.id)}">טקסט ${k + 1}</button>`).join('')}</div>
           </div>
           <div class="raw">${bubs(c).length ? `<h3>🫧 מהאשכול</h3><div class="rawbub">${bubs(c).map(b => `<button class="chip" data-bins="${c.id}|${esc(b.t)}">${esc(b.t)}</button>`).join('')}</div>` : ''}<h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.hls.some(h => h.cat === c.id) ? `<p class="muted small pullhow">👆 לחיצה על משפט מכניסה אותו לפסקה${touch ? '' : ' (או גוררים אותו לתיבה)'}. אחר כך כותבים אותו במילים שלכם.</p>` : ''}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li class="rawi${pulled(c, h) ? ' in' : ''}" role="button" tabindex="0" draggable="true" data-pull="${c.id}|${h.id}" title="לחיצה מכניסה את המשפט לפסקה">${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
@@ -1033,6 +1055,12 @@
       });
       $$('[data-ins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => insertAt(lastField || $('[data-d="intro"]'), b.dataset.ins); });
       $$('[data-bins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { const i = b.dataset.bins.indexOf('|'), cid = b.dataset.bins.slice(0, i), el = $(`[data-d="p:${cid}"]`); if (!el) return; if (lastField !== el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); lastField = el; } insertAt(el, b.dataset.bins.slice(i + 1) + ' '); }; });
+      $$('[data-tf]').forEach(i => {
+        i.oninput = () => { const [cid, k] = i.dataset.tf.split('|'); tfOf(catOf(cid))[k] = i.value; saveSoon(); };
+        i.onfocus = () => { if (!i.value && /\|s/.test(i.dataset.tf) && i.closest('.tf').querySelectorAll('[data-tf*="|s"]')[0] !== i) { i.value = 'בנוסף, '; i.dispatchEvent(new Event('input')); } };
+      });
+      $$('[data-tfd]').forEach(dt => dt.ontoggle = () => { (S.draft.tfOpen || (S.draft.tfOpen = {}))[dt.dataset.tfd] = dt.open; saveSoon(); });
+      $$('[data-tfgo]').forEach(b => b.onclick = () => tfBuild(b.dataset.tfgo));
       let dragH = null;
       $$('[data-pull]').forEach(b => {
         const [cid, hid] = b.dataset.pull.split('|');

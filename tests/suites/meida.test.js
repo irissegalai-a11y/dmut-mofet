@@ -278,7 +278,20 @@ function checkDocx(file, must) {
     await hScroll('כתיבה');
     st = await S();
     const id = n => st.cats.find(c => c.t === n).id;
-    R.ok(await p.isVisible('details.merge .msteps') && (await p.textContent('details.merge')).includes('מה חוזר?'), T + 'הנחיה לשילוב שני טקסטים מוצגת');
+    R.ok(await p.isVisible('details.merge .msteps') && (await p.textContent('details.merge')).includes('מה דומה?'), T + 'הנחיה לשילוב שני טקסטים מוצגת');
+    // תבנית כתיבה: מזון (מידע משני טקסטים)
+    { const cid = id('מזון'), ta = `[data-d="p:${cid}"]`;
+      await p.click(`[data-tfd="${cid}"] summary`);
+      const ins = await p.$$(`[data-tf^="${cid}|s"]`);
+      R.ok(ins.length === 2, T + 'תבנית: תיבה לכל טקסט עם מידע');
+      await p.fill(`[data-tf="${cid}|open"]`, 'הדולפין אוכל בעיקר דגים');
+      await ins[0].fill('הוא צד דגים ודיונונים'); await ins[1].click();
+      R.ok((await ins[1].inputValue()) === 'בנוסף, ', T + 'תבנית: התיבה השנייה מתחילה ב"בנוסף,"');
+      await ins[1].fill('בנוסף, דולפינים צדים יחד בקבוצה');
+      await p.click(`[data-tfgo="${cid}"]`);
+      const v = await p.inputValue(ta), stt = await S();
+      R.ok(v === 'הדולפין אוכל בעיקר דגים. הוא צד דגים ודיונונים. בנוסף, דולפינים צדים יחד בקבוצה.' && (stt.draft.used[cid] || []).length === 2, T + 'תבנית: מחברים לפסקה: ' + v);
+      await p.fill(ta, ''); await p.evaluate(c => { MEIDAAPP.S.draft.used[c] = []; MEIDAAPP.S.draft.tf = {}; }, cid); }
     const tipOf = async n => (await p.textContent(`[data-d="p:${id(n)}"] >> xpath=ancestor::div[contains(@class,"pgrid")]`)) || '';
     // לחיצה על משפט מהטבלה מכניסה אותו לפסקה ומסמנת "השתמשתי במידע מ"
     { const cid = id('בית גידול'), b = `[data-pull^="${cid}|"]`;

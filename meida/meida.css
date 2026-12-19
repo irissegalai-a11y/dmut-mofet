@@ -342,3 +342,12 @@ textarea.wr.drop { outline: 3px dashed var(--brand); background: #f1fafc; }
   .clucard { break-inside: avoid; margin-bottom: 10mm; border-width: 1px; }
   .cluc, .bub { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* תבנית כתיבה לפסקה */
+.tf { border: 1.5px dashed var(--brand); border-radius: 12px; padding: 6px 10px; margin-bottom: 8px; background: #f7fbfc; }
+.tf summary { cursor: pointer; font-weight: 800; color: var(--brand); }
+.tfrow { margin: 8px 0; }
+.tfrow .inp { width: 100%; margin-top: 2px; }
+.tfitems { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: .84rem; color: var(--muted); }
+.tfitems span::before { content: "• "; }
+@media print { .tf { display: none; } }
