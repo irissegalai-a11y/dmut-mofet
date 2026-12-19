@@ -528,11 +528,39 @@
   const srcLine = s => s.kind === 'wiki' ? `ויקיפדיה, הערך "${esc(s.title)}"` : `${esc(s.title)}${s.url ? ' – ' + esc(s.url) : ''}`;
   const srcPlain = s => s.kind === 'wiki' ? `ויקיפדיה, הערך "${s.title}"` : `${s.title}${s.url ? ' – ' + s.url : ''}`;
 
+  /* הנחיה: איך משלבים מידע משני טקסטים (דוגמה עם דמות מומצאת) */
+  const MERGE_HOW = `<details class="card merge" open><summary>🧩 איך משלבים מידע משני טקסטים בפסקה אחת?</summary>
+    <ol class="msteps">
+      <li><b>קוראים הכול.</b> בצד של כל פסקה מופיע מה שסימנתם בקטגוריה – מכל הטקסטים.</li>
+      <li><b>מה חוזר?</b> מידע שמופיע בשני הטקסטים – כותבים <b>פעם אחת בלבד</b>.</li>
+      <li><b>מה חדש?</b> מידע שמופיע רק בטקסט אחד – מוסיפים אותו, כדי שהפסקה תהיה עשירה יותר.</li>
+      <li><b>יש סתירה?</b> (שנה או מספר שונים) – בודקים שוב בטקסטים, או כותבים: "לפי מקור אחד… ולפי מקור אחר…".</li>
+      <li><b>מסדרים.</b> מתחילים במשפט פותח שאומר על מה הפסקה, ואחריו הפרטים בסדר הגיוני: לפי הזמן, או מהחשוב לפחות חשוב.</li>
+      <li><b>מחברים.</b> מילות קישור מחברות בין המידע מהטקסטים: <i>בנוסף, כמו כן, לעומת זאת, לכן</i>.</li>
+      <li><b>במילים שלי.</b> לא מעתיקים משפטים – כותבים מחדש בדרך שלכם.</li>
+    </ol>
+    <div class="mex"><p class="muted small">דוגמה (דמות מומצאת):</p>
+      <div class="mexg">
+        <div><b>טקסט 1:</b> מרים אור נולדה בשנת 1920 בחיפה. היא הייתה הבת הצעירה במשפחה.</div>
+        <div><b>טקסט 2:</b> מרים נולדה בחיפה. אביה היה מורה, ובבית היו הרבה ספרים.</div>
+      </div>
+      <p>✍️ <b>הפסקה המשולבת:</b> מרים אור נולדה בשנת 1920 בחיפה, והייתה הצעירה מבין ילדי המשפחה. <u>בנוסף</u>, אביה עבד כמורה, ולכן גדלה בבית מלא ספרים.</p>
+      <p class="muted small">"נולדה בחיפה" חוזר בשני הטקסטים – נכתב פעם אחת. השנה והבת הצעירה – מטקסט 1. האבא המורה והספרים – מטקסט 2.</p>
+    </div>
+  </details>`;
+  /* רמז קטן ליד כל פסקה: מאילו טקסטים יש מידע בקטגוריה */
+  function mergeTip(c) {
+    const has = S.srcs.map((s, k) => cell(c.id, s.id).length ? k + 1 : 0).filter(Boolean);
+    if (has.length >= 2) return `<p class="mtip">🧩 יש כאן מידע מ${has.map(k => 'טקסט ' + k).join(' ומ')}. מה חוזר? (פעם אחת) · מה חדש? (מוסיפים)</p>`;
+    if (has.length === 1 && S.srcs.length > 1) return `<p class="mtip">💡 יש כאן מידע רק מטקסט ${has[0]}. אולי יש עוד מידע על זה בטקסט אחר? <button class="lnk" data-go="3">חזרה לסימון</button></p>`;
+    return '';
+  }
   function stepWrite() {
     const d = S.draft;
     return `
     <h1>כותבים טקסט מידעי על ${esc(topicName())}</h1>
     <div class="how">🧱 <b>כותרת</b> ← <b>פתיחה</b> ← <b>פסקה לכל קטגוריה</b> (כותרת משנה, משפט פותח ופרטים) ← <b>סיכום</b>. משלבים מידע <b>משני טקסטים לפחות</b>, וכותבים במילים שלכם – לא מעתיקים מהטבלה.</div>
+    ${MERGE_HOW}
     <div class="connect" role="toolbar" aria-label="מילות קישור"><span class="muted small">מילות קישור:</span> ${M.CONNECT.map(c => `<button class="chip" data-ins="${esc(c + (/[,ש]$/.test(c) ? '' : ' '))}">${esc(c.replace(/,$/, ''))}</button>`).join('')}</div>
     <div class="card wcard">
       <label class="lbl big" for="dTitle">כותרת</label>
@@ -554,7 +582,7 @@
           <div>${area('p:' + c.id, d.paras[c.id] || '', 6, 'משפט פותח: על מה הפסקה? ואחריו – הפרטים מהטקסטים')}
             <div class="used"><span class="small">השתמשתי במידע מ:</span>${S.srcs.map((s, k) => `<button class="chip${used.includes(s.id) ? ' on' : ''}" data-use="${c.id}|${s.id}" aria-pressed="${used.includes(s.id)}">טקסט ${k + 1}</button>`).join('')}</div>
           </div>
-          <div class="raw"><h3>🗂️ מהטבלה</h3>${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li>${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
+          <div class="raw"><h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li>${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
         </div>
       </div>`;
     }).join('')}

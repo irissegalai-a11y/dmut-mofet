@@ -239,6 +239,9 @@ function checkDocx(file, must) {
     await hScroll('כתיבה');
     st = await S();
     const id = n => st.cats.find(c => c.t === n).id;
+    R.ok(await p.isVisible('details.merge .msteps') && (await p.textContent('details.merge')).includes('מה חוזר?'), T + 'הנחיה לשילוב שני טקסטים מוצגת');
+    const tipOf = async n => (await p.textContent(`[data-d="p:${id(n)}"] >> xpath=ancestor::div[contains(@class,"pgrid")]`)) || '';
+    R.ok((await tipOf('מזון')).includes('מידע מטקסט 1 ומטקסט 2') && (await tipOf('בית גידול')).includes('רק מטקסט 2'), T + 'רמז שילוב ליד כל פסקה');
     await p.fill('#dTitle', 'הדולפין – החבר החכם של הים');
     await p.click('[data-start="intro|האם שמעתם על "]');
     await p.keyboard.type('הדולפין? זה אחד מבעלי החיים החכמים בעולם, ובואו נכיר אותו.');
