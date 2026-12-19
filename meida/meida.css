@@ -1,8 +1,9 @@
 /* מהאינטרנט לטקסט מידעי */
 * { box-sizing: border-box; }
 :root {
-  --bg: #f3f7f8; --card: #fff; --ink: #1b2530; --muted: #4d5966; --line: #dbe4e8;
-  --brand: #17677e; --brand-dark: #10505f; --brand-soft: #e3f1f4;
+  --bg: #f6f4fb; --card: #fff; --ink: #1b2530; --muted: #4d5966; --line: #e1def0;
+  --brand: #3a3596; --brand-dark: #29256f; --brand-soft: #ecebfa;
+  --gold: #e7b43c; --gold-soft: #fff4d8; --night: #1c1a4a; --night2: #3b2a7a;
   --ok: #1f6b3a; --ok-bg: #e4f3e8; --bad: #9a3a00; --bad-bg: #fff0e2;
   --hand: 'Playpen Sans Hebrew', 'Assistant', sans-serif;
   --shadow: 0 1px 2px rgba(27, 37, 48, .06), 0 4px 14px rgba(27, 37, 48, .06);
@@ -46,7 +47,7 @@ p { margin: 0 0 8px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
 .inp { width: 100%; font: inherit; font-size: 1rem; border: 1.5px solid #c9d5da; border-radius: 12px; padding: 8px 12px; background: #fff; margin: 4px 0 8px; }
-.inp:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px rgba(23, 103, 126, .18); }
+.inp:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px rgba(58, 53, 150, .2); }
 .inp.big { font-size: 1.2rem; font-weight: 700; }
 textarea.inp { resize: vertical; line-height: 1.6; }
 .inp.sm { font-size: .9rem; padding: 4px 8px; margin: 0; }
@@ -380,3 +381,52 @@ textarea.wr.drop { outline: 3px dashed var(--brand); background: #f1fafc; }
 #savedMsg li{margin:3px 0}
 #savedMsg .x{float:left;border:0;background:none;font-size:1.1rem;cursor:pointer}
 @media print{#savedMsg{display:none}}
+
+/* ====== עיצוב "דמויות מופת" (1.7): שמי לילה, כוכבים וזהב ====== */
+.top { background: linear-gradient(100deg, var(--night) 0%, var(--night2) 100%); border-bottom: 3px solid var(--gold); color: #fff; padding: 10px 18px; }
+.top .ttl { display: flex; align-items: center; gap: 10px; font-family: var(--hand); font-weight: 700; font-size: 1.08rem; letter-spacing: .2px; }
+.top .ttl .star { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 0 6px rgba(231,180,60,.6)); }
+.top .ttl small { font-family: 'Assistant', sans-serif; font-weight: 600; color: #d9d4ff; font-size: .9rem; }
+.hero { position: relative; overflow: hidden; border-radius: 26px; padding: 34px 22px 26px; margin-bottom: 18px; color: #fff;
+  background:
+    radial-gradient(2px 2px at 8% 22%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 18% 70%, #fff 60%, transparent 61%),
+    radial-gradient(2px 2px at 30% 35%, #ffe9a8 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 44% 82%, #fff 60%, transparent 61%),
+    radial-gradient(2.5px 2.5px at 62% 18%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 74% 60%, #ffe9a8 60%, transparent 61%),
+    radial-gradient(2px 2px at 88% 30%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 94% 78%, #fff 60%, transparent 61%),
+    radial-gradient(1.5px 1.5px at 52% 50%, #cfc8ff 60%, transparent 61%),
+    radial-gradient(120% 90% at 50% 120%, rgba(231,180,60,.35) 0%, transparent 55%),
+    linear-gradient(160deg, var(--night) 0%, #2c2470 55%, var(--night2) 100%);
+  box-shadow: 0 10px 30px rgba(28,26,74,.25); }
+.hero .medal { width: 86px; height: 86px; display: block; margin: 0 auto 6px; filter: drop-shadow(0 0 14px rgba(231,180,60,.55)); animation: glow 4s ease-in-out infinite; }
+@keyframes glow { 50% { filter: drop-shadow(0 0 24px rgba(231,180,60,.85)); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .hero .medal { animation: none; } }
+.hero h1 { font-size: 2.3rem; margin: 0 0 2px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.25); }
+.hero h1 .gold { color: var(--gold); }
+.hero .kicker { font-family: var(--hand); color: #ffe7a6; font-size: 1.12rem; margin: 0 0 10px; }
+.hero .sub { color: #e6e3ff; }
+.hero .traits { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0 16px; padding: 0; list-style: none; }
+.hero .traits li { border: 1.5px solid rgba(231,180,60,.7); color: #fff3cf; background: rgba(255,255,255,.06); border-radius: 999px; padding: 3px 14px; font-weight: 700; font-size: .92rem; }
+.hero .resume span { color: #fff; }
+.hero .btn { border-color: var(--gold); background: var(--gold); color: var(--night); }
+.hero .btn:hover:not(:disabled) { background: #f3c859; }
+.hero .btn.sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.75); }
+.hero .btn.sec:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.s1 .card h2, .s1 .card > h2 { display: flex; align-items: center; gap: 8px; }
+.card { border-top: 4px solid transparent; border-image: none; }
+.s1 .card { border-top-color: var(--gold); }
+.st.cur { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 2px var(--gold-soft); }
+.st.cur b { background: linear-gradient(135deg, var(--brand), var(--night2)); color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+h1 { color: var(--night); }
+.how { background: var(--gold-soft); border-color: #f0d68e; }
+.credit { padding-top: 10px !important; }
+.credit::before { content: '★ ★ ★'; display: block; color: var(--gold); letter-spacing: 6px; margin-bottom: 4px; }
+@media (max-width: 600px) {
+  .hero { padding: 24px 14px 20px; border-radius: 20px; }
+  .hero h1 { font-size: 1.75rem; }
+  .hero .medal { width: 64px; height: 64px; }
+  .top .ttl small { display: none; }
+}

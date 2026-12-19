@@ -107,7 +107,10 @@
     const has = S.srcs.length || S.hls.length;
     return `
     <section class="hero">
-      <h1>דמות מופת – מהאינטרנט לטקסט מידעי</h1>
+      <svg class="medal" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a1"/><stop offset=".55" stop-color="#e7b43c"/><stop offset="1" stop-color="#b9821c"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="none" stroke="url(#gm)" stroke-width="3" opacity=".7"/><path d="M50 12l10.6 23.4 25.6 2.8-19.1 17.3 5.4 25.2L50 67.9 27.5 80.7l5.4-25.2L13.8 38.2l25.6-2.8z" fill="url(#gm)"/></svg>
+      <h1>דמויות <span class="gold">מופת</span></h1>
+      <p class="kicker">אנשים שחלמו, העזו ושינו את העולם – ואתם תספרו את הסיפור שלהם</p>
+      <ul class="traits" aria-label="מה הופך דמות למופת"><li>אומץ</li><li>נחישות</li><li>חזון</li><li>נתינה</li><li>פריצת דרך</li></ul>
       <p class="sub">קוראים כמה טקסטים על הדמות, מסמנים מידע במרקרים צבעוניים, מסדרים אותו בטבלה – וכותבים טקסט מידעי משלכם.</p>
       <div class="resume">
         ${has ? `<span>📂 עבודה שמורה: <b>${esc(topicName())}</b></span><button class="btn" data-go="${Math.min(Math.max(S.maxStep, 2), 6)}">ממשיכים מאיפה שהפסקתי</button><button class="btn sec" id="newWork">🗑️ עבודה חדשה</button>` : ''}
