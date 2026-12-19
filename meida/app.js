@@ -567,6 +567,8 @@
   const CLU_MAX = 12, CLU_WORDS = 12;
   const bubs = c => (S.clu[c.id] || (S.clu[c.id] = []));
   let cluMsg = {};
+  /* מאגר תכונות: kind = 'ins' (הכנסה לטקסט) או 'bub' (בועה באשכול של cid) */
+  const traitsHTML = (kind, cid) => `<details class="traitbank"><summary>🌟 מאגר תכונות</summary>${M.TRAITS.map(([g, ws]) => `<div class="tgrp"><b class="small">${g}</b> ${ws.map(w => kind === 'ins' ? `<button class="chip" data-ins="${esc(w + ' ')}">${esc(w)}</button>` : `<button class="chip" data-btrait="${cid}|${esc(w)}">${esc(w)}</button>`).join('')}</div>`).join('')}<p class="muted small">${kind === 'ins' ? 'לחיצה מכניסה את התכונה למקום שבו כתבתם. כדאי להסביר במשפט: איך רואים את התכונה בסיפור של הדמות?' : 'לחיצה מוסיפה את התכונה כבועה. ליד כל תכונה כדאי להוסיף בועה עם דוגמה מהסיפור.'}</p></details>`;
   function cluOne(c, print) {
     const bs = bubs(c), n = bs.length;
     /* מיקום על אליפסה סביב המרכז, באחוזים; הקווים ב-SVG באותן יחידות */
@@ -583,6 +585,7 @@
         <button class="btn sm" data-bgo="${c.id}" ${n >= CLU_MAX ? 'disabled' : ''}>➕ הוספה</button>
       </div>
       ${cluMsg[c.id] ? `<p class="fb bad small">${cluMsg[c.id]}</p>` : ''}
+      ${print ? '' : traitsHTML('bub', c.id)}
       ${S.hls.some(h => h.cat === c.id) ? `<details class="cluidea"><summary>💡 מה סימנתי בקטגוריה הזו</summary><ul>${S.hls.filter(h => h.cat === c.id).map(h => `<li><button class="lnk" data-bidea="${c.id}|${h.id}">${esc(h.text)}</button></li>`).join('')}</ul><p class="muted small">לחיצה מעבירה את המשפט לתיבה – ושם מקצרים אותו למילה או לביטוי קצר.</p></details>` : ''}`}
     </div>`;
   }
@@ -815,6 +818,7 @@
     <div class="how">🧱 <b>כותרת</b> ← <b>פתיחה</b> ← <b>פסקה לכל קטגוריה</b> (כותרת משנה, משפט פותח ופרטים) ← <b>סיכום</b>. ${S.one ? 'משתמשים במידע מהטקסט' : 'משלבים מידע <b>משני טקסטים לפחות</b>'}, וכותבים במילים שלכם – לא מעתיקים מהטבלה.</div>
     ${S.one ? '' : MERGE_HOW}
     <div class="connect" role="toolbar" aria-label="מילות קישור"><span class="muted small">מילות קישור:</span> ${M.CONNECT.map(c => `<button class="chip" data-ins="${esc(c + (/[,ש]$/.test(c) ? '' : ' '))}">${esc(c.replace(/,$/, ''))}</button>`).join('')}</div>
+    ${traitsHTML('ins')}
     <div class="card wcard">
       <label class="lbl big" for="dTitle">כותרת</label>
       <input class="inp wr ttl" id="dTitle" data-d="title" value="${esc(d.title)}" placeholder="כותרת קצרה שמזמינה לקרוא (אפשר גם שאלה)">
@@ -1109,6 +1113,7 @@
     if (S.step === 4 && !rv) {
       $$('[data-v4]').forEach(b => b.onclick = () => { S.v4 = b.dataset.v4; cluMsg = {}; keep(); });
       $$('[data-badd]').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addBub(i.dataset.badd, i.value); } });
+      $$('[data-btrait]').forEach(b => b.onclick = () => { const i = b.dataset.btrait.indexOf('|'); addBub(b.dataset.btrait.slice(0, i), b.dataset.btrait.slice(i + 1)); });
       $$('[data-bgo]').forEach(b => b.onclick = () => addBub(b.dataset.bgo, $(`[data-badd="${b.dataset.bgo}"]`).value));
       $$('[data-bdel]').forEach(b => b.onclick = () => { const [cid, id] = b.dataset.bdel.split('|'); S.clu[cid] = bubs(catOf(cid)).filter(x => x.id !== id); cluMsg = {}; keep(); });
       $$('[data-bidea]').forEach(b => b.onclick = () => { const [cid, hid] = b.dataset.bidea.split('|'), h = S.hls.find(x => x.id === hid), i = $(`[data-badd="${cid}"]`); if (h && i && !i.disabled) { i.value = h.text; i.focus(); i.select(); } });

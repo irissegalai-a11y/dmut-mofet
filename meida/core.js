@@ -211,6 +211,15 @@
   const countSentences = s => sentences(String(s || '').trim()).filter(x => countWords(x) >= 2).length;
 
   const CONNECT = ['בנוסף,', 'כמו כן,', 'למשל,', 'לדוגמה,', 'לעומת זאת,', 'אבל', 'לכן', 'כתוצאה מכך,', 'בגלל ש', 'בזכות', 'לאחר מכן', 'בסופו של דבר,', 'לסיכום,', 'חשוב לדעת ש'];
+  /* מאגר תכונות של דמויות מופת – שמות עצם (מתאימים לכל מגדר: "בזכות האומץ שלה / שלו") */
+  const TRAITS = [
+    ['💪 אומץ וגבורה', ['אומץ', 'גבורה', 'תעוזה', 'עמידה מול פחד', 'הקרבה', 'נכונות לסכן את עצמו/ה']],
+    ['🧗 נחישות והתמדה', ['נחישות', 'התמדה', 'עקשנות', 'סבלנות', 'כוח רצון', 'אי-ויתור', 'עמידה בקשיים']],
+    ['🤝 נתינה ואכפתיות', ['נתינה', 'אכפתיות', 'רגישות', 'חמלה', 'עזרה לזולת', 'צניעות', 'נדיבות']],
+    ['💡 חוכמה ויצירתיות', ['סקרנות', 'יצירתיות', 'חוכמה', 'דמיון', 'חשיבה מקורית', 'אהבת למידה', 'כישרון']],
+    ['🧭 מנהיגות וחזון', ['מנהיגות', 'חזון', 'אחריות', 'יוזמה', 'השראה', 'פריצת דרך', 'אמונה בדרך']],
+    ['⚖️ ערכים', ['יושר', 'צדק', 'אהבת הארץ', 'אהבת אדם', 'נאמנות', 'שוויון', 'חופש']],
+  ];
   const CONNECT_RE = /(^|[\s,.])(בנוסף|כמו כן|למשל|לדוגמה|לדוגמא|לעומת זאת|אבל|אך|לכן|כתוצאה מכך|בגלל|משום ש|מכיוון ש|בזכות|בסופו של דבר|לסיכום|חשוב לדעת|מעניין לדעת|יתר על כן|יתרה מזו|כך ש|ואילו|אולם|על כן|עם זאת|קודם כול|לאחר מכן|אחר כך|בעקבות)(?=[\s,.]|$)/g;
   const countConnect = s => (String(s || '').match(CONNECT_RE) || []).length;
 
@@ -370,5 +379,5 @@
   }
   async function docxText(buf) { return docxXmlText(await unzipEntry(buf, 'word/document.xml')); }
 
-  root.MEIDA = { cleanLine, parseWiki, parsePlain, units, sentenceRanges, sentences, parenRanges, parenParts, segments, addHL, eraseHL, tokens, sourceIndex, copyRuns, countWords, countSentences, countConnect, CONNECT, COLORS, MAX_CATS, MAX_SRC, TYPES, N, DROP, zip, crc32, docx, wP, wTable, hex, wikiLink, hintWords, catHint, secByAnchor, unzipEntry, docxXmlText, docxText };
+  root.MEIDA = { cleanLine, parseWiki, parsePlain, units, sentenceRanges, sentences, parenRanges, parenParts, segments, addHL, eraseHL, tokens, sourceIndex, copyRuns, countWords, countSentences, countConnect, CONNECT, TRAITS, COLORS, MAX_CATS, MAX_SRC, TYPES, N, DROP, zip, crc32, docx, wP, wTable, hex, wikiLink, hintWords, catHint, secByAnchor, unzipEntry, docxXmlText, docxText };
 })(typeof window !== 'undefined' ? window : globalThis);

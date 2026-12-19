@@ -430,3 +430,11 @@ h1 { color: var(--night); }
   .hero .medal { width: 64px; height: 64px; }
   .top .ttl small { display: none; }
 }
+
+/* מאגר תכונות */
+.traitbank { background: var(--gold-soft); border: 1px solid #f0d68e; border-radius: 14px; padding: 6px 12px; margin: 8px 0 12px; }
+.traitbank summary { font-weight: 800; cursor: pointer; color: var(--night); }
+.traitbank .tgrp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.traitbank .tgrp > b { min-width: 9.5em; }
+.traitbank .chip { background: #fff; }
+@media print { .traitbank { display: none; } }

@@ -264,6 +264,10 @@ function checkDocx(file, must) {
     await p.click(`[data-bdel^="${cMr}|"] >> nth=1`);
     sc = await S();
     R.ok(sc.clu[cMr].length === 1, T + 'אשכולות: מחיקה');
+    { const n0 = await p.evaluate(c => (MEIDAAPP.S.clu[c] || []).length, cMr);
+      await p.click(`#app .clucard:has([data-badd="${cMr}"]) details.traitbank summary`); await p.click(`#app [data-btrait^="${cMr}|"] >> nth=0`);
+      R.ok(await p.evaluate(c => MEIDAAPP.S.clu[c].some(b => b.t === 'אומץ'), cMr) && await p.evaluate(c => MEIDAAPP.S.clu[c].length, cMr) === n0 + 1, T + 'מאגר תכונות: לחיצה מוסיפה בועה');
+      }
     const [dlc] = await Promise.all([p.waitForEvent('download'), p.click('#dlClu')]);
     const fc = path.join(tmp, (dev.m ? 'm' : 'd') + '-clu.docx'); await dlc.saveAs(fc);
     R.ok(checkDocx(fc, ['אשכולות חשיבה', 'גוף חלק', 'w:bidiVisual']), T + 'אשכולות: קובץ Word');
@@ -410,6 +414,8 @@ function checkDocx(file, must) {
     R.ok(!(await p.textContent('.stage')).includes('משני טקסטים'), 'טקסט אחד: בלי אזהרת שני טקסטים בטבלה');
     await p.click('.rnav [data-go="5"]'); await p.waitForSelector('#dTitle');
     R.ok(!(await p.$('details.merge')), 'טקסט אחד: בלי הנחיית שילוב');
+    await p.click('details.traitbank summary'); await p.focus('[data-d="intro"]'); await p.click('details.traitbank [data-ins="נחישות "]');
+    R.ok((await p.inputValue('[data-d="intro"]')).includes('נחישות'), 'מאגר תכונות: לחיצה מכניסה לטקסט');
     await p.click('.st[data-go="6"]'); await p.waitForSelector('.chk');
     R.ok(!(await p.textContent('.stage')).includes('שילבתי מידע משני טקסטים'), 'טקסט אחד: בבדיקה אין דרישה לשני טקסטים');
     R.ok(p.errors.length === 0, 'טקסט אחד – שגיאות: ' + p.errors.join(' | '));
