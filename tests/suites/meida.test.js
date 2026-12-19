@@ -245,7 +245,7 @@ function checkDocx(file, must) {
     R.ok(await p.$$eval('#app .clucard', x => x.length) === 5, T + 'אשכולות: אשכול לכל קטגוריה');
     await p.fill(`[data-badd="${cMr}"]`, 'גוף חלק'); await p.press(`[data-badd="${cMr}"]`, 'Enter');
     await p.fill(`[data-badd="${cMr}"]`, 'שוחה מהר'); await p.click(`[data-bgo="${cMr}"]`);
-    await p.fill(`[data-badd="${cMr}"]`, 'זה משפט ארוך מדי בשביל אשכול חשיבה קצר'); await p.press(`[data-badd="${cMr}"]`, 'Enter');
+    await p.fill(`[data-badd="${cMr}"]`, 'זה משפט ארוך מאוד מאוד מדי בשביל אשכול חשיבה קצר שיש בו הרבה יותר משתים עשרה מילים'); await p.press(`[data-badd="${cMr}"]`, 'Enter');
     let sc = await S();
     R.ok(sc.clu[cMr].map(b => b.t).join('|') === 'גוף חלק|שוחה מהר' && (await p.textContent('.stage')).includes('ארוך מדי'), T + 'אשכולות: הוספה, ומשפט ארוך נחסם');
     R.ok(await p.$$eval('#app .bub', x => x.length) === 2, T + 'אשכולות: הבועות מוצגות');

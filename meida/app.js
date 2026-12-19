@@ -500,7 +500,7 @@
     <div class="rnav">${i > 0 ? `<button class="btn sec" data-rvgo="${L[i - 1].id}">→ הקודם</button>` : '<span></span>'}<button class="btn sec" id="rvClose">סיום הבדיקה</button>${i < L.length - 1 ? `<button class="btn sec" data-rvgo="${L[i + 1].id}">הבא ←</button>` : '<span></span>'}</div>`;
   }
   /* ---------- אשכולות חשיבה: הקטגוריה במרכז, מילים קצרות (במילים שלי) מסביב ---------- */
-  const CLU_MAX = 10, CLU_WORDS = 5;
+  const CLU_MAX = 12, CLU_WORDS = 12;
   const bubs = c => (S.clu[c.id] || (S.clu[c.id] = []));
   let cluMsg = {};
   function cluOne(c, print) {
@@ -531,7 +531,7 @@
     cluMsg = {};
     if (!t) return;
     const w = M.countWords(t);
-    if (w > CLU_WORDS) { cluMsg[cid] = `ארוך מדי (${w} מילים). באשכול כותבים מילה או ביטוי קצר – עד ${CLU_WORDS} מילים.`; keep(); const i = $(`[data-badd="${cid}"]`); if (i) { i.value = t; i.focus(); } return; }
+    if (w > CLU_WORDS) { cluMsg[cid] = `ארוך מדי (${w} מילים). באשכול כותבים מילה, ביטוי או משפט קצר – עד ${CLU_WORDS} מילים.`; keep(); const i = $(`[data-badd="${cid}"]`); if (i) { i.value = t; i.focus(); } return; }
     const c = catOf(cid);
     if (bubs(c).some(b => b.t === t)) { cluMsg[cid] = 'המילה הזו כבר באשכול.'; keep(); return; }
     bubs(c).push({ id: uid('b'), t });
