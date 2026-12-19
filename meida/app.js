@@ -14,6 +14,7 @@
   const touch = matchMedia('(pointer: coarse)').matches;
 
   const STEPS = ['נושא וקטגוריות', 'הטקסטים', 'מסמנים', 'טבלת המיפוי', 'כותבים', 'בודקים ומדפיסים'];
+  const STEP_IC = ['🎯', '📚', '🖍️', '🗺️', '✍️', '🏆'];
 
   const catsFor = type => (M.TYPES.find(t => t.id === type) || M.TYPES[0]).cats.slice(0, 4).map((t, i) => ({ id: uid('c'), t, c: i }));
   function fresh() {
@@ -55,7 +56,7 @@
     if (n === 3) return true;
     return S.hls.length > 0 || n <= S.maxStep;
   }
-  const stepper = () => `<nav class="steps" aria-label="שלבי העבודה">${STEPS.map((t, i) => { const n = i + 1; return `<button class="st${n === S.step ? ' cur' : ''}${n < S.step ? ' done' : ''}" data-go="${n}" ${can(n) ? '' : 'disabled'} ${n === S.step ? 'aria-current="step"' : ''}><b>${n}</b><span>${t}</span></button>`; }).join('')}</nav>`;
+  const stepper = () => `<nav class="steps" aria-label="שלבי העבודה">${STEPS.map((t, i) => { const n = i + 1; return `<button class="st${n === S.step ? ' cur' : ''}${n < S.step ? ' done' : ''}" data-go="${n}" ${can(n) ? '' : 'disabled'} ${n === S.step ? 'aria-current="step"' : ''}><b>${n}</b><i class="sti" aria-hidden="true">${STEP_IC[i]}</i><span>${t}</span></button>`; }).join('')}</nav>`;
 
   function render() {
     stopSpeak();
