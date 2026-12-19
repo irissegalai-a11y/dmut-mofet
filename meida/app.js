@@ -36,6 +36,8 @@
   addEventListener('pagehide', () => { if (saveT) saveNow(); stopSpeak(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
 
+  /* מצב טקסט אחד (S.one): עד טקסט אחד, בלי דרישה לשני מקורות ובלי הנחיית שילוב */
+  const maxSrc = () => S.one ? 1 : M.MAX_SRC;
   const srcOf = id => S.srcs.find(s => s.id === id);
   const srcNo = id => S.srcs.findIndex(s => s.id === id) + 1;
   const catOf = id => S.cats.find(c => c.id === id);
@@ -105,7 +107,15 @@
       <input class="inp big" id="topic" value="${esc(S.topic)}" placeholder="שם הדמות" aria-label="שם הדמות">
     </div>
     <div class="card">
-      <h2>2. קטגוריות – מה אני רוצה לדעת על הדמות?</h2>
+      <h2>2. על כמה טקסטים אני עובד/ת?</h2>
+      <div class="onepick" role="radiogroup" aria-label="כמה טקסטים">
+        <button class="chip${S.one ? ' on' : ''}" role="radio" aria-checked="${!!S.one}" data-one="1" ${!S.one && S.srcs.length > 1 ? 'disabled' : ''}>📄 טקסט אחד</button>
+        <button class="chip${S.one ? '' : ' on'}" role="radio" aria-checked="${!S.one}" data-one="0">📚 שניים או שלושה טקסטים (משלבים ביניהם)</button>
+      </div>
+      ${!S.one && S.srcs.length > 1 ? '<p class="muted small">כבר יש בעבודה יותר מטקסט אחד. כדי לעבור לטקסט אחד – מסירים טקסטים בשלב 2.</p>' : ''}
+    </div>
+    <div class="card">
+      <h2>3. קטגוריות – מה אני רוצה לדעת על הדמות?</h2>
       <p class="muted small">לכל קטגוריה מרקר בצבע משלה. בטקסטים תסמנו בצבע הזה כל מידע ששייך לקטגוריה. (2–${M.MAX_CATS} קטגוריות)</p>
       ${catsEditor()}
     </div>
@@ -119,7 +129,7 @@
   const pd = { title: '', src: '', head: '', text: '' };
   const wordsOf = sec => M.units(sec).reduce((b, u) => b + M.countWords(u.text), 0);
   function stepSources() {
-    const full = S.srcs.length >= M.MAX_SRC;
+    const full = S.srcs.length >= maxSrc();
     const pasted = S.srcs.filter(s => s.kind !== 'wiki');
     if (addTo && !pasted.some(s => s.id === addTo)) addTo = '';
     if (full && !addTo && pasted.length) addTo = pasted[0].id;
@@ -128,7 +138,7 @@
     const tabBtn = (k, t) => `<button role="tab" class="tab${addTab === k ? ' on' : ''}" data-tab="${k}" aria-selected="${addTab === k}">${t}</button>`;
     return `
     <h1>הטקסטים שלי</h1>
-    <p class="muted">אפשר עד ${M.MAX_SRC} טקסטים על הדמות. <b>לטקסט המסכם צריך מידע משני טקסטים לפחות.</b></p>
+    <p class="muted">${S.one ? 'עובדים על <b>טקסט אחד</b> על הדמות. (רוצים כמה טקסטים? משנים בשלב 1.)' : `אפשר עד ${M.MAX_SRC} טקסטים על הדמות. <b>לטקסט המסכם צריך מידע משני טקסטים לפחות.</b>`}</p>
     <div class="srcs">${S.srcs.map((s, i) => `<div class="srccard">
       <span class="num">${i + 1}</span>
       ${s.img ? `<img src="${esc(s.img)}" alt="">` : '<span class="noimg">📄</span>'}
@@ -171,7 +181,7 @@
         <p class="muted small">קובץ Word (‎.docx) או קובץ טקסט (‎.txt). הטקסט מהקובץ יופיע בלשונית ההדבקה – שם בודקים אותו ומוסיפים.<br>מסמך של Google Docs: בתפריט "קובץ ← הורדה ← Microsoft Word", ואז בוחרים אותו כאן (או פשוט מעתיקים ומדביקים).</p>
         <label class="btn file">📄 בחירת קובץ<input type="file" id="pFile" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
       </div>
-    </div>` : `<p class="fb">יש כבר ${M.MAX_SRC} טקסטים. כדי להחליף טקסט – מסירים אחד (🗑️) ומוסיפים אחר.</p>`}
+    </div>` : `<p class="fb">${S.one ? 'יש כבר טקסט. כדי להחליף אותו – מסירים אותו (🗑️) ומוסיפים אחר.' : `יש כבר ${M.MAX_SRC} טקסטים. כדי להחליף טקסט – מסירים אחד (🗑️) ומוסיפים אחר.`}</p>`}
     ${S.srcs.length ? `<div class="card manual">
       <h2>🖨️ עובדים על דף? הטקסטים נקיים להדפסה</h2>
       <p class="muted small">כל הטקסטים שהוספתם – בלי פרסומות, קישורים והערות שוליים, בכתב גדול ומרווח ועם שוליים רחבים לסימון במרקר ולהערות. בסוף – טבלת מיפוי ריקה למילוי ביד.</p>
@@ -271,7 +281,7 @@
     else loadWiki(L.title, L.anchor);
   }
   function addSource(src, msg) {
-    if (S.srcs.length >= M.MAX_SRC) return;
+    if (S.srcs.length >= maxSrc()) return;
     src.id = uid('t'); src.sec = src.sec || 0;
     S.srcs.push(src);
     if (!S.cur || !srcOf(S.cur)) S.cur = src.id;
@@ -352,7 +362,7 @@
     const w = M.units(sec).reduce((a, u) => a + M.countWords(u.text), 0);
     const mine = S.hls.filter(h => h.src === src.id);
     return `
-    <div class="srctabs" role="tablist" aria-label="הטקסטים">${S.srcs.map((s, i) => `<button role="tab" aria-selected="${s.id === src.id}" class="stab${s.id === src.id ? ' on' : ''}" data-cur="${s.id}"><b>טקסט ${i + 1}</b> ${esc(s.title)}</button>`).join('')}${S.srcs.length < M.MAX_SRC ? '<button class="stab add" data-go="2">+ טקסט</button>' : ''}</div>
+    <div class="srctabs" role="tablist" aria-label="הטקסטים">${S.srcs.map((s, i) => `<button role="tab" aria-selected="${s.id === src.id}" class="stab${s.id === src.id ? ' on' : ''}" data-cur="${s.id}"><b>טקסט ${i + 1}</b> ${esc(s.title)}</button>`).join('')}${S.srcs.length < maxSrc() ? '<button class="stab add" data-go="2">+ טקסט</button>' : ''}</div>
     <div class="markers" role="toolbar" aria-label="מרקרים">
       ${S.cats.map(c => `<button class="mk${S.mode === 'mark' && S.active === c.id ? ' on' : ''}" data-mk="${c.id}" style="--hb:${col(c).bg};--hd:${col(c).bd}" aria-pressed="${S.mode === 'mark' && S.active === c.id}"><span class="sw"></span>${esc(c.t || '(בלי שם)')} <span class="cnt">${mine.filter(h => h.cat === c.id).length}</span></button>`).join('')}
       <span class="sep"></span>
@@ -691,7 +701,7 @@
     <p class="muted">כל מה שסימנתם – מסודר לפי קטגוריות (מימין) ולפי טקסטים. אפשר למחוק פריט בלחיצה על ✕.</p>
     ${empty.length ? `<div class="fb">📌 עוד אין מידע בקטגוריות: <b>${empty.map(c => esc(c.t)).join(', ')}</b>. <button class="lnk" data-go="3">חזרה לסימון</button></div>` : ''}
     ${unchecked ? `<div class="fb">✅ ${unchecked === S.hls.length ? 'עוד לא בדקתם את הסימונים' : `עוד ${unchecked} סימונים לא נבדקו`}: האם כל מידע נמצא בקטגוריה הנכונה? <button class="btn sm" id="rvStart">✅ בודקים את הסימונים</button></div>` : `<div class="fb ok">✅ בדקתם את כל הסימונים.</div>`}
-    ${S.srcs.length < 2 ? `<div class="fb bad">לטקסט המסכם צריך מידע משני טקסטים לפחות. <button class="lnk" data-go="2">הוספת טקסט</button></div>` : ''}
+    ${S.srcs.length < 2 && !S.one ? `<div class="fb bad">לטקסט המסכם צריך מידע משני טקסטים לפחות. <button class="lnk" data-go="2">הוספת טקסט</button></div>` : ''}
     ${tableHTML(false)}
     <div class="acts row">
       <button class="btn" id="dlTable">⬇️ הורדה כקובץ Word</button>
@@ -766,7 +776,7 @@
       <input class="inp" id="tf-${c.id}-${key}" data-tf="${c.id}|${key}" value="${esc(t[key] || '')}" placeholder="${esc(ph)}">
       ${items && items.length ? `<div class="tfitems">${items.map(h => `<span>${esc(h.text)}</span>`).join('')}</div>` : ''}</div>`;
     const steps = [box('open', '1. משפט פותח – על מה הפסקה?', `למשל: ${headOf(c).replace(/\?$/, '')} של ${topicName()}…`)];
-    withInfo.forEach((x, i) => steps.push(box('s' + x.s.id, i === 0 ? `${steps.length + 1}. מה למדתי מטקסט ${x.k + 1}? (במילים שלי)` : `${steps.length + 1}. מה טקסט ${x.k + 1} מוסיף? (רק מה שחדש)`, i === 0 ? 'כתבו את המידע החשוב במילים שלכם' : 'בנוסף, …', x.hs)));
+    withInfo.forEach((x, i) => steps.push(box('s' + x.s.id, i === 0 ? `${steps.length + 1}. מה למדתי ${S.one ? 'מהטקסט' : `מטקסט ${x.k + 1}`}? (במילים שלי)` : `${steps.length + 1}. מה טקסט ${x.k + 1} מוסיף? (רק מה שחדש)`, i === 0 ? 'כתבו את המידע החשוב במילים שלכם' : 'בנוסף, …', x.hs)));
     if (withInfo.length < 2 && S.srcs.length > 1) steps.push(`<p class="mtip">💡 בקטגוריה הזו יש מידע רק מטקסט אחד. אפשר לחזור לסימון ולחפש עוד בטקסט האחר.</p>`);
     steps.push(box('end', `${steps.filter(x => x.startsWith('<div')).length + 1}. משפט סיום (לא חובה)`, 'למשל: כך / לכן / בזכות זה…'));
     return `<details class="tf"${S.draft.tfOpen && S.draft.tfOpen[c.id] ? ' open' : ''} data-tfd="${c.id}"><summary>🧩 כתיבה בעזרת תבנית</summary>${steps.join('')}
@@ -787,8 +797,8 @@
     const d = S.draft;
     return `
     <h1>כותבים טקסט מידעי על ${esc(topicName())}</h1>
-    <div class="how">🧱 <b>כותרת</b> ← <b>פתיחה</b> ← <b>פסקה לכל קטגוריה</b> (כותרת משנה, משפט פותח ופרטים) ← <b>סיכום</b>. משלבים מידע <b>משני טקסטים לפחות</b>, וכותבים במילים שלכם – לא מעתיקים מהטבלה.</div>
-    ${MERGE_HOW}
+    <div class="how">🧱 <b>כותרת</b> ← <b>פתיחה</b> ← <b>פסקה לכל קטגוריה</b> (כותרת משנה, משפט פותח ופרטים) ← <b>סיכום</b>. ${S.one ? 'משתמשים במידע מהטקסט' : 'משלבים מידע <b>משני טקסטים לפחות</b>'}, וכותבים במילים שלכם – לא מעתיקים מהטבלה.</div>
+    ${S.one ? '' : MERGE_HOW}
     <div class="connect" role="toolbar" aria-label="מילות קישור"><span class="muted small">מילות קישור:</span> ${M.CONNECT.map(c => `<button class="chip" data-ins="${esc(c + (/[,ש]$/.test(c) ? '' : ' '))}">${esc(c.replace(/,$/, ''))}</button>`).join('')}</div>
     <div class="card wcard">
       <label class="lbl big" for="dTitle">כותרת</label>
@@ -845,7 +855,7 @@
       { ok: real.length > 0 && real.every(p => p.h), t: 'לכל פסקה יש כותרת משנה', fix: paras[0] && 'h:' + paras[0].c.id },
       { ok: real.length > 0 && !short, t: 'בכל פסקה לפחות 2 משפטים', fix: short ? 'p:' + short.c.id : first },
       { ok: M.countWords(d.sum) >= 6, t: 'יש סיכום', fix: 'sum' },
-      { ok: used.size >= 2, t: 'שילבתי מידע משני טקסטים לפחות', fix: first, more: used.size < 2 ? 'סמנו מתחת לכל פסקה מאיזה טקסט לקחתם את המידע.' : '' },
+      ...(S.one ? [] : [{ ok: used.size >= 2, t: 'שילבתי מידע משני טקסטים לפחות', fix: first, more: used.size < 2 ? 'סמנו מתחת לכל פסקה מאיזה טקסט לקחתם את המידע.' : '' }]),
       { ok: M.countConnect(body) >= 2, t: 'השתמשתי במילות קישור (לפחות 2)', fix: first },
       { ok: !runs.runs.length && M.countWords(body) > 20, t: 'כתבתי במילים שלי (בלי רצפים שהועתקו)', fix: first, more: runs.runs.length ? `נמצאו ${runs.runs.length} רצפים שהועתקו – הם מסומנים בכתום בשלב "כותבים".` : '' },
     ];
@@ -989,6 +999,7 @@
     $$('#dlWork').forEach(b => b.onclick = saveWork);
     if (S.step === 1) {
       $('#topic').oninput = e => { S.topic = e.target.value; saveSoon(); };
+      $$('[data-one]').forEach(b => b.onclick = () => { S.one = b.dataset.one === '1'; keep(); });
       $$('[data-type]').forEach(b => b.onclick = () => {
         S.type = b.dataset.type;
         if (!S.catsTouched && !S.hls.length) { S.cats = catsFor(S.type); S.active = S.cats[0].id; }

@@ -364,3 +364,8 @@ textarea.wr.drop { outline: 3px dashed var(--brand); background: #f1fafc; }
   table.map.blank td { height: 32mm; }
   table.map.blank th.cat { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* מצב טקסט אחד / כמה טקסטים */
+.onepick{display:flex;flex-wrap:wrap;gap:8px}
+.onepick .chip{font-size:1rem;padding:10px 14px}
+.onepick .chip:disabled{opacity:.45;cursor:not-allowed}

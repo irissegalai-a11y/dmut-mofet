@@ -387,6 +387,29 @@ function checkDocx(file, must) {
     R.ok(p.errors.length === 0, 'בלי רשת – שגיאות: ' + p.errors.join(' | '));
     await ctx.close(); }
 
+  // מצב טקסט אחד: אין דרישה לשני מקורות, אין הנחיית שילוב, אפשר רק טקסט אחד
+  { const ctx = await H.context(b); const p = await H.page(ctx);
+    await p.goto(s.url + '/meida.html'); await p.waitForSelector('#topic');
+    await p.click('[data-one="1"]');
+    R.ok(await p.evaluate(() => MEIDAAPP.S.one === true), 'טקסט אחד: נבחר');
+    await p.click('.rnav [data-go="2"]');
+    await p.click('[data-tab="paste"]');
+    await p.fill('#pTitle', 'מרים אור (דמות לדוגמה)');
+    await p.fill('#pText', 'מרים אור נולדה בכפר קטן ליד הים, והייתה הבת הצעירה במשפחה גדולה. בשנת 1950 הקימה בית ספר לאחיות, ועבדה בו שנים רבות. היא לימדה מאות תלמידות, ורבות מהן עובדות היום בבתי חולים בכל הארץ.');
+    await p.click('#pGo'); await p.waitForFunction(() => MEIDAAPP.S.srcs.length === 1);
+    R.ok(!(await p.$('[data-tab="wiki"]')) && !(await p.$('#pTo option[value=""]')), 'טקסט אחד: אי אפשר להוסיף טקסט שני');
+    await p.click('.rnav [data-go="3"]'); await p.waitForSelector('#reader');
+    R.ok(!(await p.$('.stab.add')), 'טקסט אחד: אין "+ טקסט" בסימון');
+    await p.click('#reader .sn >> nth=0');
+    await p.click('.rside [data-go="4"]'); await p.waitForSelector('table.map');
+    R.ok(!(await p.textContent('.stage')).includes('משני טקסטים'), 'טקסט אחד: בלי אזהרת שני טקסטים בטבלה');
+    await p.click('.rnav [data-go="5"]'); await p.waitForSelector('#dTitle');
+    R.ok(!(await p.$('details.merge')), 'טקסט אחד: בלי הנחיית שילוב');
+    await p.click('.st[data-go="6"]'); await p.waitForSelector('.chk');
+    R.ok(!(await p.textContent('.stage')).includes('שילבתי מידע משני טקסטים'), 'טקסט אחד: בבדיקה אין דרישה לשני טקסטים');
+    R.ok(p.errors.length === 0, 'טקסט אחד – שגיאות: ' + p.errors.join(' | '));
+    await ctx.close(); }
+
   // קישור לערך בוויקיפדיה (עם פרק), קובץ Word, ושלושה טקסטים – אז רק קטעים נוספים
   { const ctx = await H.context(b); const p = await H.page(ctx), log = [];
     await fakeWiki(p, log);
