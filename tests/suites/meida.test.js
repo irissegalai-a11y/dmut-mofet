@@ -248,6 +248,18 @@ function checkDocx(file, must) {
     const id = n => st.cats.find(c => c.t === n).id;
     R.ok(await p.isVisible('details.merge .msteps') && (await p.textContent('details.merge')).includes('מה חוזר?'), T + 'הנחיה לשילוב שני טקסטים מוצגת');
     const tipOf = async n => (await p.textContent(`[data-d="p:${id(n)}"] >> xpath=ancestor::div[contains(@class,"pgrid")]`)) || '';
+    // לחיצה על משפט מהטבלה מכניסה אותו לפסקה ומסמנת "השתמשתי במידע מ"
+    { const cid = id('בית גידול'), b = `[data-pull^="${cid}|"]`;
+      const tx = (await p.textContent(b)).trim();
+      await p.click(b);
+      const v = await p.inputValue(`[data-d="p:${cid}"]`), stp = await S();
+      R.ok(v.startsWith(tx) && stp.draft.paras[cid] === v && (stp.draft.used[cid] || []).length === 1 && await p.$eval(b, e => e.classList.contains('in')), T + 'לחיצה על משפט מהטבלה – נכנס לפסקה: ' + v.slice(0, 30));
+      await p.fill(`[data-d="p:${cid}"]`, ''); await p.evaluate(c => { MEIDAAPP.S.draft.used[c] = []; }, cid); }
+    if (!dev.m) { const cid = id('מזון'), b = `[data-pull^="${cid}|"] >> nth=1`, ta = `[data-d="p:${cid}"]`;
+      const tx = (await p.textContent(b)).trim();
+      await p.dragAndDrop(b, ta);
+      R.ok((await p.inputValue(ta)).includes(tx.slice(0, 20)), T + 'גרירת משפט מהטבלה לפסקה');
+      await p.fill(ta, ''); await p.evaluate(c => { MEIDAAPP.S.draft.used[c] = []; }, cid); }
     R.ok((await tipOf('מזון')).includes('מידע מטקסט 1 ומטקסט 2') && (await tipOf('בית גידול')).includes('רק מטקסט 2'), T + 'רמז שילוב ליד כל פסקה');
     await p.fill('#dTitle', 'הדולפין – החבר החכם של הים');
     await p.click('[data-start="intro|האם שמעתם על "]');

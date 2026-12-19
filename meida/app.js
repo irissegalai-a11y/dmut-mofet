@@ -603,7 +603,7 @@
           <div>${area('p:' + c.id, d.paras[c.id] || '', 6, 'משפט פותח: על מה הפסקה? ואחריו – הפרטים מהטקסטים')}
             <div class="used"><span class="small">השתמשתי במידע מ:</span>${S.srcs.map((s, k) => `<button class="chip${used.includes(s.id) ? ' on' : ''}" data-use="${c.id}|${s.id}" aria-pressed="${used.includes(s.id)}">טקסט ${k + 1}</button>`).join('')}</div>
           </div>
-          <div class="raw"><h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li>${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
+          <div class="raw"><h3>🗂️ מהטבלה</h3>${mergeTip(c)}${S.hls.some(h => h.cat === c.id) ? `<p class="muted small pullhow">👆 לחיצה על משפט מכניסה אותו לפסקה${touch ? '' : ' (או גוררים אותו לתיבה)'}. אחר כך כותבים אותו במילים שלכם.</p>` : ''}${S.srcs.map((s, k) => { const hs = cell(c.id, s.id); return hs.length ? `<div class="rawsrc"><b>טקסט ${k + 1}:</b><ul>${hs.map(h => `<li class="rawi${pulled(c, h) ? ' in' : ''}" role="button" tabindex="0" draggable="true" data-pull="${c.id}|${h.id}" title="לחיצה מכניסה את המשפט לפסקה">${esc(h.text)}</li>`).join('')}</ul></div>` : ''; }).join('') || '<p class="muted small">אין מידע בקטגוריה הזו. אפשר לדלג על הפסקה או לחזור לסימון.</p>'}</div>
         </div>
       </div>`;
     }).join('')}
@@ -718,6 +718,24 @@
 
   /* ---------- חיבורים ---------- */
   let lastField = null;
+  /* משפט מהטבלה כבר בפסקה? (בדיקה גסה – לפי תחילת המשפט) */
+  const pulled = (c, h) => { const t = S.draft.paras[c.id] || ''; return !!t && t.includes(String(h.text).slice(0, 25)); };
+  function markUsed(cid, sid) {
+    const a = S.draft.used[cid] || (S.draft.used[cid] = []);
+    if (!a.includes(sid)) a.push(sid);
+    const b = $(`[data-use="${cid}|${sid}"]`); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+  }
+  /* מכניסים משפט מהטבלה לפסקה: במקום הסמן אם עבדו בתיבה הזו, אחרת בסוף */
+  function pullTo(cid, hid, into) {
+    const h = S.hls.find(x => x.id === hid), el = into || $(`[data-d="p:${cid}"]`);
+    if (!h || !el) return;
+    if (el.dataset.d.startsWith('p:')) cid = el.dataset.d.slice(2);
+    let txt = h.text.trim(); if (!/[.!?:;]$/.test(txt)) txt += '.';
+    if (lastField !== el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); lastField = el; }
+    insertAt(el, txt + ' ');
+    if (el.dataset.d.startsWith('p:')) markUsed(cid, h.src);
+    const b = $(`[data-pull$="|${hid}"]`); if (b) b.classList.add('in');
+  }
   function insertAt(el, txt) {
     if (!el) return;
     const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
@@ -860,6 +878,25 @@
         el.oninput = () => { setD(el.dataset.d, el.value); const m = $(`[data-meta="${el.dataset.d}"]`); if (m) m.innerHTML = metaHTML(el.value); saveSoon(); };
       });
       $$('[data-ins]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => insertAt(lastField || $('[data-d="intro"]'), b.dataset.ins); });
+      let dragH = null;
+      $$('[data-pull]').forEach(b => {
+        const [cid, hid] = b.dataset.pull.split('|');
+        b.onclick = () => pullTo(cid, hid);
+        b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pullTo(cid, hid); } };
+        b.ondragstart = e => { const h = S.hls.find(x => x.id === hid); if (!h) return; dragH = h; e.dataTransfer.setData('text/plain', h.text.trim() + ' '); e.dataTransfer.effectAllowed = 'copy'; };
+        b.ondragend = () => { dragH = null; $$('.wr.drop').forEach(x => x.classList.remove('drop')); };
+      });
+      $$('textarea.wr').forEach(el => {
+        el.addEventListener('dragover', e => { if (dragH) { e.preventDefault(); el.classList.add('drop'); } });
+        el.addEventListener('dragleave', () => el.classList.remove('drop'));
+        /* שחרור על התיבה: מכניסים בעצמנו (במקום הסמן אם עבדו בתיבה, אחרת בסוף) – כך זה עובד בכל דפדפן */
+        el.addEventListener('drop', e => {
+          el.classList.remove('drop');
+          const h = dragH; if (!h) return;
+          e.preventDefault(); dragH = null;
+          pullTo(h.cat, h.id, el);
+        });
+      });
       $$('[data-start]').forEach(b => b.onclick = () => { const [k, s] = b.dataset.start.split('|'); insertAt($(`[data-d="${k}"]`), s); });
       $$('[data-use]').forEach(b => b.onclick = () => {
         const [cid, sid] = b.dataset.use.split('|'), a = S.draft.used[cid] || (S.draft.used[cid] = []), i = a.indexOf(sid);
