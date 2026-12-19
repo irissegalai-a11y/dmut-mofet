@@ -256,11 +256,20 @@ function checkDocx(file, must) {
     const [dlc] = await Promise.all([p.waitForEvent('download'), p.click('#dlClu')]);
     const fc = path.join(tmp, (dev.m ? 'm' : 'd') + '-clu.docx'); await dlc.saveAs(fc);
     R.ok(checkDocx(fc, ['אשכולות חשיבה', 'גוף חלק', 'w:bidiVisual']), T + 'אשכולות: קובץ Word');
+    const isPng = f => { const b = fs.readFileSync(f); return b.length > 5000 && b.slice(1, 4).toString() === 'PNG'; };
+    const [dlp] = await Promise.all([p.waitForEvent('download'), p.click('#pngClu')]);
+    const fp = path.join(tmp, (dev.m ? 'm' : 'd') + '-clu.png'); await dlp.saveAs(fp);
+    R.ok(/\.png$/.test(dlp.suggestedFilename()) && isPng(fp), T + 'אשכולות: תמונה PNG: ' + dlp.suggestedFilename());
+    if (SHOTS) fs.copyFileSync(fp, `${SHOTS}/clu-${dev.name}.png`);
     await p.emulateMedia({ media: 'print' });
     R.ok(await p.evaluate(() => document.querySelectorAll('#printArea .clucard').length) === 5, T + 'אשכולות: הדפסה');
     await p.emulateMedia({ media: 'screen' });
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4c-${dev.name}.png`, fullPage: true });
     await p.click('[data-v4="tbl"]'); await p.waitForSelector('table.map');
+    { const [dlt] = await Promise.all([p.waitForEvent('download'), p.click('#pngTable')]);
+      const ft = path.join(tmp, (dev.m ? 'm' : 'd') + '-table.png'); await dlt.saveAs(ft);
+      const b = fs.readFileSync(ft); R.ok(b.length > 5000 && b.slice(1, 4).toString() === 'PNG', T + 'טבלה: תמונה PNG');
+      if (SHOTS) fs.copyFileSync(ft, `${SHOTS}/table-${dev.name}.png`); }
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/meida-4-${dev.name}.png`, fullPage: true });
     await p.click('.rnav [data-go="5"]');
 

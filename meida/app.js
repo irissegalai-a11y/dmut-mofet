@@ -544,6 +544,93 @@
       + M.wTable([[{ fill: 'E3F1F4', paras: [[{ t: 'קטגוריה', b: true }]] }, { fill: 'E3F1F4', paras: [[{ t: 'מילים באשכול', b: true }]] }], ...rows], [3000, 6906]);
     download(`אשכולות חשיבה – ${topicName()}.docx`, M.docx(body), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
+  /* ---------- הורדה כתמונה (PNG) – למשל כדי להעלות לקנבה. ציור על canvas, בלי ספריות ---------- */
+  const FONT = "'Assistant', 'Segoe UI', Arial, sans-serif";
+  function wrapLines(ctx, text, maxW) {
+    const out = []; let line = '';
+    for (const w of String(text).split(/\s+/).filter(Boolean)) {
+      const t = line ? line + ' ' + w : w;
+      if (line && ctx.measureText(t).width > maxW) { out.push(line); line = w; } else line = t;
+    }
+    if (line) out.push(line);
+    return out.length ? out : [''];
+  }
+  function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function mix(hex, a) { /* צבע בהיר יותר: ערבוב עם לבן */ const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * a + 255 * (1 - a)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+  function canvasOf(w, h) {
+    const k = 2, cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k;
+    const ctx = cv.getContext('2d'); ctx.scale(k, k); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.direction = 'rtl'; ctx.textBaseline = 'middle';
+    return [cv, ctx];
+  }
+  async function savePNG(cv, name) {
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    if (blob) download(name, blob, 'image/png');
+  }
+  function drawTitle(ctx, W, t) { ctx.fillStyle = '#1b2530'; ctx.textAlign = 'center'; ctx.font = `800 34px ${FONT}`; ctx.fillText(t, W / 2, 44); }
+  async function cluPNG() {
+    try { await document.fonts.ready; } catch (e) { /* */ }
+    const cats = S.cats, cols = cats.length > 1 ? 2 : 1, CW = 820, CH = 640, TOP = 90;
+    const W = CW * cols, H = TOP + CH * Math.ceil(cats.length / cols);
+    const [cv, ctx] = canvasOf(W, H);
+    drawTitle(ctx, W, `אשכולות חשיבה – ${topicName()}`);
+    cats.forEach((c, i) => {
+      const cl = col(c), ox = W - CW * ((i % cols) + 1), oy = TOP + CH * Math.floor(i / cols), cx = ox + CW / 2, cy = oy + CH / 2;
+      const bs = bubs(c), n = bs.length;
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+      const pos = bs.map((b, k) => { const a = -Math.PI / 2 + (k * 2 * Math.PI) / Math.max(n, 1); return [cx + 300 * Math.cos(a), cy + 220 * Math.sin(a)]; });
+      pos.forEach(([x, y]) => { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); });
+      /* העיגול במרכז */
+      ctx.beginPath(); ctx.arc(cx, cy, 105, 0, Math.PI * 2); ctx.fillStyle = cl.bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = cl.bd; ctx.stroke();
+      ctx.fillStyle = '#1b2530'; ctx.textAlign = 'center'; ctx.font = `800 24px ${FONT}`;
+      const tl = wrapLines(ctx, c.t, 170); tl.forEach((l, k) => ctx.fillText(l, cx, cy + (k - (tl.length - 1) / 2) * 30));
+      /* הבועות */
+      ctx.font = `700 21px ${FONT}`;
+      bs.forEach((b, k) => {
+        const ls = wrapLines(ctx, b.t, 210), w = Math.max(...ls.map(l => ctx.measureText(l).width)) + 28, h = ls.length * 27 + 16;
+        let [x, y] = pos[k]; x = Math.min(Math.max(x, ox + w / 2 + 8), ox + CW - w / 2 - 8); y = Math.min(Math.max(y, oy + h / 2 + 8), oy + CH - h / 2 - 8);
+        rrect(ctx, x - w / 2, y - h / 2, w, h, 12); ctx.fillStyle = mix(cl.bg, .55); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = cl.bd; ctx.stroke();
+        ctx.fillStyle = '#1b2530'; ls.forEach((l, j) => ctx.fillText(l, x, y + (j - (ls.length - 1) / 2) * 27));
+      });
+    });
+    await savePNG(cv, `אשכולות חשיבה – ${topicName()}.png`);
+  }
+  async function tablePNG() {
+    try { await document.fonts.ready; } catch (e) { /* */ }
+    const n = S.srcs.length, CAT = 250, COL = Math.max(380, Math.round(1100 / Math.max(n, 1))), W = CAT + COL * n + 40, PAD = 12, LH = 26;
+    const [cv0, m] = canvasOf(10, 10); m.font = `400 19px ${FONT}`;
+    const lines = (t, w) => wrapLines(m, t, w);
+    const rows = S.cats.map(c => { const cells = S.srcs.map(s => cell(c.id, s.id).map(h => lines('• ' + h.text, COL - 2 * PAD))); m.font = `800 21px ${FONT}`; const cl = lines(c.t, CAT - 2 * PAD); m.font = `400 19px ${FONT}`; return { c, cl, cells, h: Math.max(cl.length * 28, ...cells.map(x => x.reduce((a, l) => a + l.length * LH + 6, 0)), 30) + 2 * PAD }; });
+    const HEAD = 64, TOP = 90, H = TOP + HEAD + rows.reduce((a, r) => a + r.h, 0) + 30;
+    const [cv, ctx] = canvasOf(W, H);
+    drawTitle(ctx, W, `טבלת מיפוי – ${topicName()}`);
+    const R = W - 20, xCol = k => R - CAT - COL * (k + 1);
+    ctx.textAlign = 'right'; ctx.strokeStyle = '#8fa3ab'; ctx.lineWidth = 1.5;
+    /* כותרות */
+    ctx.fillStyle = '#e3f1f4'; ctx.fillRect(20, TOP, W - 40, HEAD); ctx.strokeRect(20, TOP, W - 40, HEAD);
+    ctx.fillStyle = '#1b2530'; ctx.font = `800 21px ${FONT}`; ctx.fillText('קטגוריה', R - PAD, TOP + HEAD / 2);
+    S.srcs.forEach((s, k) => { ctx.font = `800 21px ${FONT}`; ctx.fillText(`טקסט ${k + 1}`, xCol(k) + COL - PAD, TOP + 22); ctx.font = `400 16px ${FONT}`; ctx.fillText(wrapLines(ctx, s.title, COL - 2 * PAD)[0], xCol(k) + COL - PAD, TOP + 46); });
+    let y = TOP + HEAD;
+    rows.forEach(r => {
+      const cl = col(r.c);
+      ctx.fillStyle = cl.bg; ctx.fillRect(R - CAT, y, CAT, r.h);
+      ctx.fillStyle = cl.bd; ctx.fillRect(R - 6, y, 6, r.h);
+      ctx.fillStyle = '#1b2530'; ctx.font = `800 21px ${FONT}`; r.cl.forEach((l, j) => ctx.fillText(l, R - PAD - 6, y + PAD + 14 + j * 28));
+      ctx.font = `400 19px ${FONT}`;
+      r.cells.forEach((items, k) => {
+        let yy = y + PAD;
+        items.forEach(ls => {
+          ctx.fillStyle = mix(cl.bg, .45); ctx.fillRect(xCol(k) + 6, yy - 2, COL - 12, ls.length * LH + 4);
+          ctx.fillStyle = '#1b2530'; ls.forEach((l, j) => ctx.fillText(l, xCol(k) + COL - PAD, yy + 13 + j * LH)); yy += ls.length * LH + 6;
+        });
+        if (!items.length) { ctx.fillStyle = '#8a959e'; ctx.fillText('—', xCol(k) + COL - PAD, y + PAD + 13); }
+      });
+      ctx.strokeStyle = '#8fa3ab'; ctx.strokeRect(20, y, W - 40, r.h);
+      y += r.h;
+    });
+    ctx.beginPath(); for (let k = 0; k < n; k++) { ctx.moveTo(xCol(k) + COL, TOP); ctx.lineTo(xCol(k) + COL, y); } ctx.stroke();
+    await savePNG(cv, `טבלת מיפוי – ${topicName()}.png`);
+  }
   function stepTable() {
     if (rv) return stepReview();
     const v4 = `<div class="v4" role="tablist" aria-label="תצוגה"><button role="tab" class="chip${S.v4 !== 'clu' ? ' on' : ''}" data-v4="tbl" aria-selected="${S.v4 !== 'clu'}">📋 טבלה</button><button role="tab" class="chip${S.v4 === 'clu' ? ' on' : ''}" data-v4="clu" aria-selected="${S.v4 === 'clu'}">🫧 אשכולות חשיבה</button></div>`;
@@ -552,7 +639,8 @@
     <p class="muted">לכל קטגוריה אשכול: הקטגוריה במרכז, ומסביב – <b>מילים או ביטויים קצרים במילים שלכם</b> (למשל תכונות, מקומות, הישגים). אחר כך, בכתיבה, הופכים כל אשכול לפסקה.</p>
     ${cluHTML(false)}
     <div class="acts row">
-      <button class="btn" id="dlClu">⬇️ הורדה כקובץ Word</button>
+      <button class="btn" id="pngClu">🖼️ הורדה כתמונה (לקנבה)</button>
+      <button class="btn sec" id="dlClu">⬇️ הורדה כקובץ Word</button>
       <button class="btn sec" id="prTable">🖨️ הדפסה</button>
       <button class="btn sec" id="dlWork">💾 שמירת קובץ עבודה</button>
     </div>
@@ -568,6 +656,7 @@
     ${tableHTML(false)}
     <div class="acts row">
       <button class="btn" id="dlTable">⬇️ הורדה כקובץ Word</button>
+      <button class="btn sec" id="pngTable">🖼️ הורדה כתמונה (לקנבה)</button>
       <button class="btn sec" id="prTable">🖨️ הדפסה</button>
       <button class="btn sec" id="dlWork">💾 שמירת קובץ עבודה</button>
     </div>
@@ -931,6 +1020,8 @@
       $$('[data-bdel]').forEach(b => b.onclick = () => { const [cid, id] = b.dataset.bdel.split('|'); S.clu[cid] = bubs(catOf(cid)).filter(x => x.id !== id); cluMsg = {}; keep(); });
       $$('[data-bidea]').forEach(b => b.onclick = () => { const [cid, hid] = b.dataset.bidea.split('|'), h = S.hls.find(x => x.id === hid), i = $(`[data-badd="${cid}"]`); if (h && i && !i.disabled) { i.value = h.text; i.focus(); i.select(); } });
       if ($('#dlClu')) $('#dlClu').onclick = cluDocx;
+      if ($('#pngClu')) $('#pngClu').onclick = cluPNG;
+      if ($('#pngTable')) $('#pngTable').onclick = tablePNG;
       $$('[data-hdel]').forEach(b => b.onclick = () => { pushUndo(); S.hls = S.hls.filter(h => h.id !== b.dataset.hdel); keep(); });
       if ($('#dlTable')) $('#dlTable').onclick = tableDocx;
       $('#prTable').onclick = () => print();
