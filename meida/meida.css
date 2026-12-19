@@ -498,3 +498,8 @@ html.th-b .hero .frames svg, html.th-b .hero .frames svg:nth-child(n) { transfor
   .hero .pf { width: 70px; } .hero .pf .ph { width: 58px; height: 72px; border-width: 3px; }
   .hero .pf figcaption { font-size: .74rem; } .hero .pf:nth-child(odd) .ph { transform: none; }
 }
+.hero .pf { width: 104px; } .hero .pf figcaption { white-space: nowrap; }
+@media (max-width: 600px) {
+  html.th-b .hero .frames { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; gap: 10px 6px; }
+  .hero .pf { width: auto; }
+}
