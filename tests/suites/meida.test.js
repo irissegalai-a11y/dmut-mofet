@@ -103,7 +103,7 @@ function checkDocx(file, must) {
     p.once('dialog', d => d.accept()); await p.click('#pGo');
     R.ok((await S()).srcs[1].secs.length === n0 + 1, T + 'אותו קטע פעמיים – לא נוסף');
     await p.click('.srccard >> nth=1 >> summary');
-    p.once('dialog', d => d.accept()); await p.click(`[data-pdel="${st0.srcs[1].id}|${n0}"]`);
+    await p.click(`[data-pdel="${st0.srcs[1].id}|${n0}"]`); await p.click('#askDlg [data-a="1"]');
     R.ok((await S()).srcs[1].secs.length === n0, T + 'מחיקת קטע');
     await hScroll('טקסטים');
     // הדפסה ידנית: הטקסטים נקיים + טבלת מיפוי ריקה
@@ -369,7 +369,7 @@ function checkDocx(file, must) {
     const [dl3] = await Promise.all([p.waitForEvent('download'), p.click('#dlWork')]);
     const f3 = path.join(tmp, (dev.m ? 'm' : 'd') + '-work.json'); await dl3.saveAs(f3);
     await p.click('.st[data-go="1"]'); await p.waitForSelector('#newWork');
-    p.once('dialog', d => d.accept()); await p.click('#newWork');
+    await p.click('#newWork'); await p.click('#askDlg [data-a="1"]');
     R.ok((await S()).srcs.length === 0, T + 'עבודה חדשה מתחילה מאפס');
     await p.setInputFiles('#openWork', f3); await p.waitForSelector('.chk');
     R.ok((await S()).hls.length === 5 && (await p.textContent('.preview')).includes('החבר החכם'), T + 'פתיחת קובץ עבודה מחזירה הכול');
@@ -397,7 +397,7 @@ function checkDocx(file, must) {
     R.ok(!(await p.$('#newWork')), 'בלי עבודה – אין "עבודה חדשה"');
     await p.fill('#topic', 'מרים אור (דמות לדוגמה)'); await p.click('[data-one="0"]');
     R.ok(!!(await p.$('#newWork')), 'יש רק שם דמות – יש "עבודה חדשה"');
-    p.once('dialog', d => d.accept()); await p.click('#newWork');
+    await p.click('#newWork'); await p.click('#askDlg [data-a="1"]');
     R.ok(await p.inputValue('#topic') === '', 'עבודה חדשה מנקה את שם הדמות');
     await p.click('[data-one="1"]');
     R.ok(await p.evaluate(() => MEIDAAPP.S.one === true), 'טקסט אחד: נבחר');

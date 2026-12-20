@@ -25,16 +25,128 @@
       view: { fs: 1, sent: false, nopar: false }, opts: { img: true, gloss: true }, manual: {}, clu: {}, v4: 'tbl',
     };
   }
-  function load(o) { const S0 = Object.assign(fresh(), o || {}); S0.draft = Object.assign(fresh().draft, S0.draft || {}); return S0; }
-  let S;
-  try { S = load(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { S = fresh(); }
+  function load(o) {
+    const S0 = Object.assign(fresh(), o || {});
+    S0.draft = Object.assign(fresh().draft, S0.draft || {});
+    ['paras', 'heads', 'used'].forEach(k => { if (!S0.draft[k] || typeof S0.draft[k] !== 'object') S0.draft[k] = {}; });
+    ['srcs', 'hls', 'words'].forEach(k => { if (!Array.isArray(S0[k])) S0[k] = []; });
+    if (!Array.isArray(S0.cats) || !S0.cats.length) S0.cats = catsFor('person');
+    if (!S0.clu || typeof S0.clu !== 'object') S0.clu = {};
+    repair(S0);
+    return S0;
+  }
+  /* תקינות הסימונים – גם בעבודות ובקבצים מגרסאות קודמות:
+   * סימון של קטגוריה או טקסט שכבר לא קיימים – יוצא; סימון שהמיקום שלו לא מתאים לטקסט (תקלת "ביטול" בגרסאות קודמות)
+   * – מחפשים את המשפט שלו באותו טקסט ומחזירים אותו למקום הנכון; לא נמצא – יוצא. מחזיר כמה סימונים תוקנו / הוסרו */
+  function repair(st) {
+    const unitsOf = src => src.secs.map(sec => M.units(sec).map(u => u.text));
+    const kept = [], out = { moved: 0, dropped: 0 };
+    const clash = h => kept.some(x => x.src === h.src && x.sec === h.sec && x.u === h.u && x.s < h.e && x.e > h.s);
+    for (const h of st.hls) {
+      const src = h && st.cats.some(c => c.id === h.cat) && st.srcs.find(s => s.id === h.src);
+      if (!src || !Array.isArray(src.secs)) { out.dropped++; continue; }
+      const U = unitsOf(src), t = U[h.sec] && U[h.sec][h.u];
+      if (typeof h.text !== 'string' && typeof t === 'string' && h.e > h.s) h.text = t.slice(h.s, h.e);
+      if (typeof t === 'string' && t.slice(h.s, h.e) === h.text && !clash(h)) { kept.push(h); continue; }
+      /* חיפוש המשפט בטקסט – המופע הקרוב ביותר למקום הקודם */
+      let best = null;
+      if (h.text) U.forEach((us, si) => us.forEach((ut, ui) => { for (let i = ut.indexOf(h.text); i >= 0; i = ut.indexOf(h.text, i + 1)) { const d = Math.abs(si - h.sec) * 1000 + Math.abs(ui - h.u); const c = { sec: si, u: ui, s: i, e: i + h.text.length }; if (!clash(Object.assign({}, h, c)) && (!best || d < best.d)) best = Object.assign(c, { d }); } }));
+      if (!best) { out.dropped++; continue; }
+      Object.assign(h, { sec: best.sec, u: best.u, s: best.s, e: best.e });
+      kept.push(h); out.moved++;
+    }
+    st.hls = kept;
+    if (!st.cats.some(c => c.id === st.active)) st.active = st.cats[0].id;
+    return out;
+  }
 
-  /* שמירה: מיד בכל ציור מחדש, ובהקלדה – אחרי הפסקה קצרה; תמיד גם ביציאה מהדף */
-  let saveT = 0;
-  const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* אין מקום */ } };
-  const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); };
+  /* ---------- שמירה במכשיר ----------
+   * מיד בכל ציור מחדש, ובהקלדה – אחרי הפסקה קצרה; תמיד גם ביציאה מהדף.
+   * חיווי: "✓ נשמר" / "⚠️ לא נשמר" + הורדת גיבוי מיד.
+   * שתי לשוניות: כל שמירה רושמת "גרסה" (REV). לשונית שרואה שמישהו אחר שמר – עוצרת את השמירה ושואלת (לא דורסת בשקט). */
+  const REV = 'meida-v2-rev', TAB = uid('tab');
+  let saveT = 0, saveState = 'ok', savedAt = 0, stale = false, revN = 0, seenRev = null, lastData = null;
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  let S;
+  {
+    const raw = lsGet(KEY);
+    try { S = load(JSON.parse(raw || 'null')); }
+    catch (e) {
+      /* שמירה פגומה – לא דורסים אותה: מעבירים אותה הצידה ומתחילים מחדש */
+      S = fresh();
+      try { if (raw) localStorage.setItem(KEY + '-bad', raw); } catch (e2) { /* */ }
+    }
+    seenRev = lsGet(REV); lastData = raw;
+  }
+  const saveNow = () => {
+    clearTimeout(saveT); saveT = 0;
+    if (stale) { paintSave(); return; }
+    const cur = lsGet(REV);
+    if (cur !== seenRev) { goStale(); return; }
+    const data = JSON.stringify(S);
+    if (data === lastData && saveState !== 'fail') { saveState = 'ok'; savedAt = savedAt || Date.now(); paintSave(); return; }   /* אין שינוי – לא כותבים */
+    const rev = TAB + ':' + (++revN);
+    const write = () => { localStorage.setItem(KEY, data); localStorage.setItem(REV, rev); };
+    try { write(); }
+    catch (e) {
+      /* אין מקום? מפנים את תמונות הבאנר השמורות ומנסים שוב */
+      try { localStorage.removeItem(PKEY); write(); }
+      catch (e2) { saveState = 'fail'; paintSave(); return; }
+    }
+    seenRev = rev; lastData = data; saveState = 'ok'; savedAt = Date.now(); paintSave();
+  };
+  const saveSoon = () => { clearTimeout(saveT); if (saveState === 'ok' && !stale) { saveState = 'wait'; paintSave(); } saveT = setTimeout(saveNow, 400); };
   addEventListener('pagehide', () => { if (saveT) saveNow(); stopSpeak(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
+  /* לשונית אחרת שמרה את העבודה */
+  addEventListener('storage', e => {
+    if (stale) return;
+    if (e.key === null || (e.key === REV && e.newValue !== seenRev) || (e.key === KEY && lsGet(REV) !== seenRev)) goStale();
+  });
+  const hhmm = t => new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  function paintSave() {
+    const st = $('#saveSt');
+    if (st) {
+      st.className = 'savest ' + (stale || saveState === 'fail' ? 'bad' : saveState);
+      st.textContent = stale ? '⚠️ לא נשמר – העבודה פתוחה גם בלשונית אחרת' : saveState === 'fail' ? '⚠️ לא נשמר במחשב!' : saveState === 'wait' ? '… שומר' : `✓ נשמר במחשב הזה${savedAt ? ' (' + hhmm(savedAt) + ')' : ''}. עוברים מחשב או מסיימים להיום? שומרים קובץ.`;
+    }
+    let f = document.getElementById('saveFail');
+    if (saveState === 'fail' && !stale) {
+      if (!f) {
+        f = document.createElement('div'); f.id = 'saveFail'; f.setAttribute('role', 'alert');
+        f.innerHTML = `<b>⚠️ העבודה לא נשמרה במחשב הזה.</b> אולי אין מקום, או שהדפדפן חוסם שמירה (למשל בחלון גלישה בסתר).<br>כדי לא לאבד אותה – הורידו גיבוי עכשיו, ופתחו אותו אחר כך בשלב 1 ("📂 פתיחת קובץ עבודה").
+          <div class="acts row"><button class="btn" id="saveFailDl">💾 הורדת גיבוי עכשיו</button><button class="btn sec" id="saveFailRetry">לנסות לשמור שוב</button></div>`;
+        app.before(f);   /* בראש הדף, בתוך הזרימה – לא מכסה כפתורים */
+        f.querySelector('#saveFailDl').onclick = saveWork;
+        f.querySelector('#saveFailRetry').onclick = saveNow;
+      }
+      f.hidden = false;
+    } else if (f) f.hidden = true;
+  }
+  function goStale() {
+    stale = true; clearTimeout(saveT); saveT = 0; paintSave();
+    let m = document.getElementById('tabMsg');
+    if (!m) { m = document.createElement('div'); m.id = 'tabMsg'; m.className = 'dlgback'; document.body.appendChild(m); }
+    m.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="tabMsgH">
+      <h2 id="tabMsgH">⚠️ העבודה פתוחה בשתי לשוניות</h2>
+      <p>העבודה נשמרה עכשיו מלשונית (או חלון) אחרת. כדי שאף עבודה לא תימחק – <b>השמירה בלשונית הזו נעצרה</b>.</p>
+      <p class="muted small">כדאי לעבוד רק בלשונית אחת. מה לעשות כאן?</p>
+      <div class="dlgbtns">
+        <button class="btn" id="tabLoad">📂 לטעון את העבודה העדכנית (מהלשונית האחרת)</button>
+        <button class="btn sec" id="tabDl">💾 להוריד גיבוי של מה שבלשונית הזו</button>
+        <button class="btn sec" id="tabKeep">✋ להמשיך כאן – מה שבלשונית האחרת יוחלף</button>
+      </div></div>`;
+    m.hidden = false;
+    $('#tabLoad', m).onclick = () => {
+      const raw = lsGet(KEY);
+      try { S = load(JSON.parse(raw || 'null')); } catch (e) { S = fresh(); }
+      seenRev = lsGet(REV); lastData = raw; stale = false; m.hidden = true; undoStack = []; keepUndo(); toast('');
+      saveState = 'ok'; savedAt = Date.now(); render(); scrollTo(0, 0);
+    };
+    $('#tabDl', m).onclick = saveWork;
+    $('#tabKeep', m).onclick = () => { seenRev = lsGet(REV); lastData = null; stale = false; m.hidden = true; saveNow(); };
+    $('#tabLoad', m).focus();
+  }
 
   /* מצב טקסט אחד (S.one): עד טקסט אחד, בלי דרישה לשני מקורות ובלי הנחיית שילוב */
   const maxSrc = () => S.one ? 1 : M.MAX_SRC;
@@ -62,15 +174,16 @@
     if (S.step > 2 && !S.srcs.length) S.step = 2;
     S.maxStep = Math.max(S.maxStep || 1, S.step);
     const body = [null, stepTopic, stepSources, stepMark, stepTable, stepWrite, stepCheck][S.step]();
-    const saveBar = S.step > 1 ? `<div class="savebar"><span class="muted small">✓ נשמר אוטומטית במחשב הזה. עוברים מחשב או מסיימים להיום? שומרים קובץ.</span><button class="btn sec sm" id="saveTop">💾 שמירה לקובץ</button></div>` : '';
+    const saveBar = S.step > 1 ? `<div class="savebar"><span id="saveSt" class="savest" role="status" aria-live="polite"></span><button class="btn sec sm" id="saveTop">💾 שמירה לקובץ</button></div>` : '';
     app.innerHTML = stepper() + saveBar + `<div class="stage s${S.step}">${body}</div>`;
     const cl = S.step === 4 && S.v4 === 'clu';
     printArea.innerHTML = S.step === 2 && S.srcs.length ? srcsPrintHTML() : S.step === 4 ? (cl ? cluHTML(true) : tableHTML(true)) : S.step === 6 ? finalHTML(true) : '';
     printArea.className = S.step === 4 && !cl ? 'land' : '';
     wire();
     saveNow();
+    paintSave();
   }
-  function go(n) { S.step = n; if (n !== 4) rv = null; if (n !== 3) catEdit = false; render(); scrollTo(0, 0); }
+  function go(n) { S.step = n; if (n !== 4) rv = null; if (n !== 3) catEdit = false; toast(""); render(); scrollTo(0, 0); }
   function keep() { const y = scrollY; render(); scrollTo(0, y); }
 
   function download(name, data, type) {
@@ -364,16 +477,7 @@
     else if (/\.pdf$/i.test(f.name)) bad('מקובץ PDF אי אפשר לקרוא כאן. פתחו אותו, העתיקו את הטקסט והדביקו.');
     else { const rd = new FileReader(); rd.onload = () => done(String(rd.result)); rd.onerror = () => bad('לא הצלחנו לקרוא את הקובץ.'); rd.readAsText(f); }
   }
-  function delPart(id, k) {
-    const src = srcOf(id), n = S.hls.filter(h => h.src === id && h.sec === k).length;
-    if (!src || src.secs.length < 2) return;
-    if (!confirm(n ? `למחוק את הקטע "${src.secs[k].t}" ואת ${n} הסימונים שבו?` : `למחוק את הקטע "${src.secs[k].t}"?`)) return;
-    src.secs.splice(k, 1);
-    S.hls = S.hls.filter(h => !(h.src === id && h.sec === k));
-    S.hls.forEach(h => { if (h.src === id && h.sec > k) h.sec--; });
-    src.sec = Math.min(src.sec || 0, src.secs.length - 1);
-    addMsg = ''; keep();
-  }
+
 
   /* ---------- שלב 3: סימון ---------- */
   function unitHTML(text, si, ui, src) {
@@ -455,8 +559,158 @@
 
   /* מיקום בתוך יחידה = אורך הטקסט מתחילת היחידה עד הנקודה (הטקסט המוצג זהה לטקסט המקורי) */
   function offsetIn(unit, node, off) { const r = document.createRange(); r.setStart(unit, 0); r.setEnd(node, off); return r.toString().length; }
-  let undoStack = [], catEdit = false;
-  const pushUndo = () => { undoStack.push(JSON.stringify({ hls: S.hls, words: S.words })); if (undoStack.length > 30) undoStack.shift(); };
+  let catEdit = false;
+
+  /* ---------- ביטול (↶) ----------
+   * סימונים ומילים: שומרים את הרשימות לפני השינוי ({t:'hl'}).
+   * מחיקות (קטגוריה, קטע, טקסט, בועה, עבודה שלמה): שומרים בדיוק מה נמחק ומחזירים אותו – עם כל הקשרים
+   * (סימונים, פסקה, אשכול, "השתמשתי במידע מ") – בלי לבטל דברים אחרים שנעשו בינתיים.
+   * הרשימה נשמרת ב-sessionStorage: "ביטול" עובד גם אחרי רענון של אותה לשונית. */
+  const UKEY = 'meida-undo', UMAX = 30;
+  let undoStack = (() => { try { const a = JSON.parse(sessionStorage.getItem(UKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+  function keepUndo() {
+    for (;;) {
+      try { sessionStorage.setItem(UKEY, JSON.stringify(undoStack)); return; }
+      catch (e) { if (!undoStack.length) return; undoStack.shift(); /* אין מקום – מוותרים על הישן ביותר */ }
+    }
+  }
+  function pushU(entry) { undoStack.push(entry); if (undoStack.length > UMAX) undoStack.shift(); keepUndo(); toast(''); }
+  const pushUndo = () => pushU({ t: 'hl', hls: JSON.parse(JSON.stringify(S.hls)), words: JSON.parse(JSON.stringify(S.words)) });
+  const freeColor = () => { const used = new Set(S.cats.map(c => c.c)); return [...Array(M.MAX_CATS).keys()].find(k => !used.has(k)); };
+  /* מחזיר הודעה (מחרוזת) אם אי אפשר לבטל */
+  function undoOne(u) {
+    if (u.t === 'hl') { S.hls = u.hls; S.words = u.words; return ''; }
+    if (u.t === 'all') { S = load(u.S); return ''; }
+    if (u.t === 'cat') {
+      if (S.cats.length >= M.MAX_CATS) return `יש כבר ${M.MAX_CATS} קטגוריות. כדי להחזיר את "${u.cat.t}" – מחקו קודם קטגוריה אחרת.`;
+      const c = Object.assign({}, u.cat); if (S.cats.some(x => x.c === c.c)) c.c = freeColor();
+      S.cats.splice(Math.min(u.i, S.cats.length), 0, c);
+      S.hls.push(...u.hls);
+      const d = S.draft; ['paras', 'heads', 'used'].forEach(k => { if (u.d[k] !== undefined) d[k][c.id] = u.d[k]; });
+      if (u.d.tf !== undefined) (d.tf || (d.tf = {}))[c.id] = u.d.tf;
+      if (u.d.tfOpen !== undefined) (d.tfOpen || (d.tfOpen = {}))[c.id] = u.d.tfOpen;
+      if (u.clu) S.clu[c.id] = u.clu;
+      return '';
+    }
+    if (u.t === 'part') {
+      const src = srcOf(u.src); if (!src) return 'הטקסט של הקטע כבר לא קיים.';
+      S.hls.forEach(h => { if (h.src === u.src && h.sec >= u.k) h.sec++; });
+      src.secs.splice(u.k, 0, u.sec); S.hls.push(...u.hls); src.sec = u.cur;
+      return '';
+    }
+    if (u.t === 'src') {
+      if (S.srcs.length >= maxSrc()) return S.one ? 'בעבודה על טקסט אחד כבר יש טקסט. כדי להחזיר את הטקסט שנמחק – מסירים קודם את הטקסט הנוכחי.' : `יש כבר ${M.MAX_SRC} טקסטים. כדי להחזיר את הטקסט שנמחק – מסירים קודם טקסט אחר.`;
+      S.srcs.splice(Math.min(u.i, S.srcs.length), 0, u.src); S.hls.push(...u.hls);
+      Object.entries(u.used).forEach(([cid, pos]) => { const a = S.draft.used[cid] || (S.draft.used[cid] = []); if (!a.includes(u.src.id)) a.splice(Math.min(pos, a.length), 0, u.src.id); });
+      if (!srcOf(S.cur)) S.cur = u.src.id;
+      return '';
+    }
+    if (u.t === 'bub') { const c = catOf(u.cid); if (!c) return ''; bubs(c).splice(Math.min(u.i, bubs(c).length), 0, u.b); return ''; }
+    return '';
+  }
+  function undo() {
+    const u = undoStack.pop(); if (!u) return;
+    const err = undoOne(u);
+    if (err) { undoStack.push(u); toast(err, false); keepUndo(); return; }
+    repair(S);
+    keepUndo(); toast(''); keep();
+  }
+
+  /* הודעה בתחתית המסך עם "ביטול" (אחרי מחיקה – בכל שלב) */
+  function toast(html, withUndo = true) {
+    let t = document.getElementById('undoMsg');
+    if (!html) { if (t) t.hidden = true; return; }
+    if (!t) { t = document.createElement('div'); t.id = 'undoMsg'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = `<span>${html}</span>${withUndo && undoStack.length ? '<button class="btn sm" id="undoGo">↶ ביטול</button>' : ''}<button class="x" aria-label="סגירה">✕</button>`;
+    t.hidden = false;
+    const g = t.querySelector('#undoGo'); if (g) g.onclick = undo;
+    t.querySelector('.x').onclick = () => { t.hidden = true; };
+  }
+
+  /* חלון אישור עם פירוט מה יימחק. items = [מחרוזות HTML]. מחזיר Promise<boolean> */
+  function ask(title, items, okLabel, note) {
+    return new Promise(res => {
+      const back = document.createElement('div'); back.className = 'dlgback'; back.id = 'askDlg';
+      back.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="askH" aria-describedby="askB">
+        <h2 id="askH">${title}</h2>
+        <div id="askB">${items.length ? `<p>מה יימחק:</p><ul class="dlglist">${items.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}${note ? `<p class="muted small">${note}</p>` : ''}</div>
+        <div class="dlgbtns"><button class="btn sec" data-a="0">לא, להשאיר</button><button class="btn danger" data-a="1">${okLabel}</button></div></div>`;
+      const prev = document.activeElement;
+      const done = v => { back.remove(); document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus({ preventScroll: true }); res(v); };
+      const key = e => {
+        if (e.key === 'Escape') { e.preventDefault(); done(false); }
+        if (e.key === 'Tab') { const b = $$('button', back), i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus(); }
+      };
+      document.addEventListener('keydown', key, true);
+      $$('[data-a]', back).forEach(b => b.onclick = () => done(b.dataset.a === '1'));
+      back.onclick = e => { if (e.target === back) done(false); };
+      document.body.appendChild(back);
+      $('[data-a="0"]', back).focus();
+    });
+  }
+  const nW = n => `${n} ${n === 1 ? 'מילה' : 'מילים'}`;
+  const nH = n => n === 1 ? 'סימון אחד' : `${n} סימונים`;
+
+  /* ---------- מחיקות: פירוט, מחיקה, ואפשרות ביטול ---------- */
+  async function delCat(id) {
+    const c = catOf(id); if (!c || S.cats.length <= 1) return;
+    const i = S.cats.indexOf(c), hs = S.hls.filter(h => h.cat === id), d = S.draft, tf = (d.tf || {})[id] || {};
+    const para = d.paras[id] || '', head = d.heads[id], bs = S.clu[id] || [], tfN = Object.values(tf).filter(x => String(x || '').trim()).length;
+    const items = [];
+    if (hs.length) items.push(`🖍️ ${nH(hs.length)} בצבע של הקטגוריה (${S.srcs.map((s, k) => [k, hs.filter(h => h.src === s.id).length]).filter(x => x[1]).map(([k, n]) => `טקסט ${k + 1}: ${n}`).join(', ')}) – גם מהטבלה`);
+    if (para.trim()) items.push(`✍️ <b>הפסקה שכתבתם</b> על "${esc(headOf(c))}" (${nW(M.countWords(para))}) – היא תצא מהטקסט הסופי`);
+    if (tfN) items.push(`🧩 ${tfN} תיבות שמילאתם בתבנית הכתיבה של הפסקה`);
+    if (bs.length) items.push(`🫧 ${bs.length === 1 ? "מילה אחת" : bs.length + " מילים"} באשכול`);
+    if (items.length && !await ask(`למחוק את הקטגוריה "${esc(c.t || '(בלי שם)')}"?`, items, '🗑️ כן, למחוק', 'אם תתחרטו – אפשר ללחוץ "↶ ביטול" מיד אחרי המחיקה.')) return;
+    const u = { t: 'cat', cat: Object.assign({}, c), i, hls: hs, d: {}, clu: S.clu[id] };
+    ['paras', 'heads', 'used'].forEach(k => { if (d[k][id] !== undefined) u.d[k] = d[k][id]; delete d[k][id]; });
+    if (d.tf && d.tf[id] !== undefined) { u.d.tf = d.tf[id]; delete d.tf[id]; }
+    if (d.tfOpen && d.tfOpen[id] !== undefined) { u.d.tfOpen = d.tfOpen[id]; delete d.tfOpen[id]; }
+    pushU(u);
+    S.cats = S.cats.filter(x => x !== c); S.hls = S.hls.filter(h => h.cat !== id); delete S.clu[id]; S.catsTouched = true;
+    if (!catOf(S.active)) S.active = S.cats[0].id;
+    keep(); toast(`🗑️ הקטגוריה "${esc(c.t || '(בלי שם)')}" נמחקה.`);
+  }
+  async function delPart(id, k) {
+    const src = srcOf(id); if (!src || src.secs.length < 2) return;
+    const sec = src.secs[k], hs = S.hls.filter(h => h.src === id && h.sec === k);
+    const items = [`📄 הקטע "${esc(sec.t)}" מטקסט ${srcNo(id)} (${nW(wordsOf(sec))})`];
+    if (hs.length) items.push(`🖍️ ${nH(hs.length)} בקטע הזה – גם מהטבלה ומהחומר לכתיבה`);
+    if (!await ask(`למחוק את הקטע "${esc(sec.t)}"?`, items, '🗑️ כן, למחוק', 'מה שכבר כתבתם בפסקאות נשאר. אפשר ללחוץ "↶ ביטול" מיד אחרי המחיקה.')) return;
+    pushU({ t: 'part', src: id, k, sec, hls: hs, cur: src.sec || 0 });
+    src.secs.splice(k, 1);
+    S.hls = S.hls.filter(h => !(h.src === id && h.sec === k));
+    S.hls.forEach(h => { if (h.src === id && h.sec > k) h.sec--; });
+    src.sec = Math.min(src.sec || 0, src.secs.length - 1);
+    addMsg = ''; keep(); toast(`🗑️ הקטע "${esc(sec.t)}" נמחק.`);
+  }
+  async function delSrc(id) {
+    const src = srcOf(id); if (!src) return;
+    const i = S.srcs.indexOf(src), n = i + 1, hs = S.hls.filter(h => h.src === id);
+    const usedIn = S.cats.filter(c => (S.draft.used[c.id] || []).includes(id));
+    const items = [`📄 טקסט ${n}: "${esc(src.title)}"`];
+    if (hs.length) items.push(`🖍️ ${nH(hs.length)} בטקסט הזה – גם מהטבלה ומהחומר לכתיבה`);
+    if (usedIn.length) items.push(`✔️ הסימון "השתמשתי במידע מטקסט ${n}" ב${usedIn.length === 1 ? 'פסקה אחת' : `-${usedIn.length} פסקאות`}`);
+    if (i < S.srcs.length - 1) items.push(`🔢 הטקסטים שאחריו יקבלו מספר חדש (טקסט ${n + 1} יהיה טקסט ${n})`);
+    if (!await ask(`להסיר את טקסט ${n}?`, items, '🗑️ כן, להסיר', 'מה שכבר כתבתם בפסקאות נשאר. אפשר ללחוץ "↶ ביטול" מיד אחרי ההסרה.')) return;
+    const used = {}; Object.entries(S.draft.used).forEach(([cid, a]) => { const p = a.indexOf(id); if (p >= 0) { used[cid] = p; a.splice(p, 1); } });
+    pushU({ t: 'src', src, i, hls: hs, used });
+    S.srcs = S.srcs.filter(s => s !== src); S.hls = S.hls.filter(h => h.src !== id);
+    keep(); toast(`🗑️ טקסט ${n} ("${esc(src.title)}") הוסר.`);
+  }
+  async function newWork() {
+    const words = M.countWords([S.draft.title, S.draft.intro, ...Object.values(S.draft.paras), S.draft.sum].join(' '));
+    const items = [];
+    if (S.topic.trim()) items.push(`🧑 הדמות: ${esc(S.topic)}`);
+    if (S.srcs.length) items.push(`📄 ${S.srcs.length === 1 ? 'טקסט אחד' : S.srcs.length + ' טקסטים'}`);
+    if (S.hls.length) items.push(`🖍️ ${nH(S.hls.length)} והטבלה`);
+    if (Object.values(S.clu).some(a => a && a.length)) items.push('🫧 האשכולות');
+    if (words) items.push(`✍️ מה שכתבתם (${nW(words)})`);
+    if (!await ask('למחוק את העבודה ולהתחיל מחדש?', items, '🗑️ כן, להתחיל מחדש', 'כדאי קודם לשמור קובץ עבודה (💾). אפשר ללחוץ "↶ ביטול" מיד אחרי המחיקה.')) return;
+    pushU({ t: 'all', S: JSON.parse(JSON.stringify(S)) });
+    S = fresh(); render(); scrollTo(0, 0);
+    toast('🗑️ העבודה נמחקה ומתחילים מחדש.');
+  }
 
   function applyRange(range) {
     const reader = $('#reader'), src = srcOf(S.cur), si = src.sec || 0;
@@ -1022,13 +1276,7 @@
         if (mk && mk.childNodes[1]) mk.childNodes[1].textContent = (i.value || '(בלי שם)') + ' ';
       };
     });
-    $$('[data-cdel]').forEach(b => b.onclick = () => {
-      const id = b.dataset.cdel, n = S.hls.filter(h => h.cat === id).length;
-      if (n && !confirm(`בקטגוריה הזו יש ${n} סימונים. למחוק אותם?`)) return;
-      S.cats = S.cats.filter(c => c.id !== id); S.hls = S.hls.filter(h => h.cat !== id); S.catsTouched = true;
-      if (!catOf(S.active)) S.active = S.cats[0].id;
-      keep();
-    });
+    $$('[data-cdel]').forEach(b => b.onclick = () => delCat(b.dataset.cdel));
     $$('[data-cadd]').forEach(b => b.onclick = () => {
       const used = new Set(S.cats.map(c => c.c)), c = [...Array(M.MAX_CATS).keys()].find(k => !used.has(k));
       const nc = { id: uid('c'), t: b.dataset.cadd, c };
@@ -1053,12 +1301,12 @@
         keep();
       });
       const nw = $('#newWork');
-      if (nw) nw.onclick = () => { if (confirm('למחוק את העבודה השמורה ולהתחיל מחדש? (כדאי קודם לשמור קובץ עבודה)')) { S = fresh(); undoStack = []; localStorage.removeItem(KEY); render(); } };
+      if (nw) nw.onclick = newWork;
       $('#openWork').onchange = e => {
         const f = e.target.files[0]; if (!f) return;
         const rd = new FileReader();
         rd.onload = () => {
-          try { const o = JSON.parse(rd.result); if (o.v !== 2 || !Array.isArray(o.srcs) || !Array.isArray(o.cats)) throw 0; S = load(o); undoStack = []; go(Math.min(Math.max(S.maxStep, 2), 6)); }
+          try { const o = JSON.parse(rd.result); if (o.v !== 2 || !Array.isArray(o.srcs) || !Array.isArray(o.cats)) throw 0; S = load(o); undoStack = []; keepUndo(); toast(''); go(Math.min(Math.max(S.maxStep, 2), 6)); }
           catch (err) { alert('זה לא קובץ עבודה של הכלי הזה.'); }
         };
         rd.readAsText(f);
@@ -1072,13 +1320,7 @@
         $('#mTable').onchange = e => { S.opts.mTable = e.target.checked; printArea.innerHTML = srcsPrintHTML(); saveNow(); };
       }
       $$('[data-read]').forEach(b => b.onclick = () => { S.cur = b.dataset.read; go(3); });
-      $$('[data-srm]').forEach(b => b.onclick = () => {
-        const id = b.dataset.srm, n = S.hls.filter(h => h.src === id).length;
-        if (!confirm(n ? `להסיר את הטקסט ואת ${n} הסימונים שלו?` : 'להסיר את הטקסט?')) return;
-        S.srcs = S.srcs.filter(s => s.id !== id); S.hls = S.hls.filter(h => h.src !== id);
-        Object.values(S.draft.used).forEach(a => { const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); });
-        keep();
-      });
+      $$('[data-srm]').forEach(b => b.onclick = () => delSrc(b.dataset.srm));
       $$('[data-addto]').forEach(b => b.onclick = () => { addTo = b.dataset.addto; addTab = 'paste'; addMsg = ''; keep(); $('#addCard').scrollIntoView({ block: 'start' }); $('#pText').focus(); });
       $$('[data-pdel]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.pdel.split('|'); delPart(id, +k); });
       if ($('#wikiForm')) $('#wikiForm').onsubmit = e => { e.preventDefault(); const q = $('#wq').value, L = M.wikiLink(q); if (L) linkTo(L); else search(q); };
@@ -1098,7 +1340,7 @@
       $$('[data-mode]').forEach(b => b.onclick = () => { S.mode = S.mode === b.dataset.mode ? 'mark' : b.dataset.mode; keep(); });
       $('#catEdit').onclick = () => { catEdit = !catEdit; keep(); };
       $$('#catDone').forEach(b => b.onclick = () => { catEdit = false; keep(); });
-      $('#undo').onclick = () => { const u = undoStack.pop(); if (!u) return; const o = JSON.parse(u); S.hls = o.hls; S.words = o.words; keep(); };
+      $('#undo').onclick = undo;
       reader.addEventListener('click', clickUnit);
       reader.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.sn')) { e.preventDefault(); clickUnit(e); } });
       const selRange = () => { const s = getSelection(); return s.rangeCount && !s.isCollapsed && reader.contains(s.getRangeAt(0).commonAncestorContainer) && String(s).trim() ? s.getRangeAt(0) : null; };
@@ -1134,7 +1376,7 @@
       if ($('#rvYes')) $('#rvYes').onclick = () => { const h = cur(); h.ok = true; rvNext(h.id); show(); };
       if ($('#rvMove')) $('#rvMove').onclick = () => { rv.move = 1; show(); };
       if ($('#rvBack')) $('#rvBack').onclick = () => { rv.move = 0; show(); };
-      if ($('#rvDel')) $('#rvDel').onclick = () => { const h = cur(); pushUndo(); S.hls = S.hls.filter(x => x !== h); rvNext(h.id); show(); };
+      if ($('#rvDel')) $('#rvDel').onclick = () => { const h = cur(); pushUndo(); S.hls = S.hls.filter(x => x !== h); rvNext(h.id); show(); toast('🗑️ הסימון נמחק.'); };
       $$('[data-rvto]').forEach(b => b.onclick = () => { const h = cur(); pushUndo(); h.cat = b.dataset.rvto; h.ok = true; rvNext(h.id); show(); });
     }
     if (S.step === 4 && !rv) {
@@ -1142,12 +1384,12 @@
       $$('[data-badd]').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addBub(i.dataset.badd, i.value); } });
       $$('[data-btrait]').forEach(b => b.onclick = () => { const i = b.dataset.btrait.indexOf('|'); addBub(b.dataset.btrait.slice(0, i), b.dataset.btrait.slice(i + 1)); });
       $$('[data-bgo]').forEach(b => b.onclick = () => addBub(b.dataset.bgo, $(`[data-badd="${b.dataset.bgo}"]`).value));
-      $$('[data-bdel]').forEach(b => b.onclick = () => { const [cid, id] = b.dataset.bdel.split('|'); S.clu[cid] = bubs(catOf(cid)).filter(x => x.id !== id); cluMsg = {}; keep(); });
+      $$('[data-bdel]').forEach(b => b.onclick = () => { const [cid, id] = b.dataset.bdel.split('|'), a = bubs(catOf(cid)), i = a.findIndex(x => x.id === id); if (i < 0) return; pushU({ t: 'bub', cid, i, b: a[i] }); a.splice(i, 1); cluMsg = {}; keep(); toast('🗑️ המילה נמחקה מהאשכול.'); });
       $$('[data-bidea]').forEach(b => b.onclick = () => { const [cid, hid] = b.dataset.bidea.split('|'), h = S.hls.find(x => x.id === hid), i = $(`[data-badd="${cid}"]`); if (h && i && !i.disabled) { i.value = h.text; i.focus(); i.select(); } });
       if ($('#dlClu')) $('#dlClu').onclick = cluDocx;
       if ($('#pngClu')) $('#pngClu').onclick = cluPNG;
       if ($('#pngTable')) $('#pngTable').onclick = tablePNG;
-      $$('[data-hdel]').forEach(b => b.onclick = () => { pushUndo(); S.hls = S.hls.filter(h => h.id !== b.dataset.hdel); keep(); });
+      $$('[data-hdel]').forEach(b => b.onclick = () => { pushUndo(); S.hls = S.hls.filter(h => h.id !== b.dataset.hdel); keep(); toast('🗑️ הסימון נמחק מהטבלה ומהטקסט.'); });
       if ($('#dlTable')) $('#dlTable').onclick = tableDocx;
       $('#prTable').onclick = () => print();
     }
