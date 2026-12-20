@@ -509,3 +509,24 @@ html.th-b .hero .frames svg, html.th-b .hero .frames svg:nth-child(n) { transfor
 html.th-b .hero .frames { align-items: flex-start; }
 .hero .pf figcaption { line-height: 1.3; }
 html.th-b .hero h1 .gold { color: inherit; }
+
+/* ====== 1.7.1: מניעת אובדן עבודה – חיווי שמירה, אישור מחיקה, ביטול, שתי לשוניות ====== */
+.savest.ok { color: var(--muted); font-size: .9rem; }
+.savest.wait { color: var(--muted); font-size: .9rem; }
+.savest.bad { color: var(--bad); font-weight: 700; font-size: .95rem; }
+#saveFail { position: sticky; top: 0; z-index: 70; max-width: 1100px; margin: 8px auto; background: var(--bad-bg); border: 2px solid var(--bad); color: var(--ink); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.2); padding: 12px 16px; }
+#saveFail .acts { margin-top: 8px; }
+#undoMsg { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 65; width: min(560px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 8px 12px; }
+#undoMsg[hidden], #saveFail[hidden] { display: none; }
+#undoMsg > span { flex: 1 1 200px; }
+#undoMsg .x { border: 0; background: none; font-size: 1.1rem; cursor: pointer; min-width: 32px; min-height: 32px; }
+.dlgback { position: fixed; inset: 0; z-index: 80; background: rgba(20, 24, 30, .45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.dlgback[hidden] { display: none; }
+.dlg { background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.3); padding: 18px 20px; width: min(520px, 100%); max-height: calc(100vh - 24px); overflow: auto; }
+.dlg h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.dlglist { margin: 4px 0 10px; padding-inline-start: 20px; }
+.dlglist li { margin: 4px 0; }
+.dlgbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.danger:hover:not(:disabled) { background: #7a2e00; }
+@media print { #saveFail, #undoMsg, .dlgback { display: none !important; } }
